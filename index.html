@@ -787,12 +787,14 @@ const podList=set=>set.length<=1?String((set[0]??0)+1):set.length>2&&set.every((
 function renderPodStrip(){const el=cur==='test'?$('ts-pods'):$('dr-pods');if(!el||el.closest('section').hidden)return;const s=stripSess(),need=s?s.pods:0,m=S.podOrder.length;
   if(!m){el.innerHTML=`<b>Pods</b><p class="muted">No real pods added yet, so this runs with on-screen pods you tap.</p><button class="btn small" data-go="pods">Add my pods</button>`;return}
   const on=i=>!!podDev(i),anyBusy=S.podOrder.some(id=>busy.has(id)),set=needSet(),ok=setReady(set),extra=S.podOrder.some((_,i)=>on(i)&&!set.includes(i));
-  el.innerHTML=`<div class="row" style="justify-content:space-between"><b>Pods: this ${cur==='test'?'test':'drill'} uses ${need}</b><span class="muted">tap a number to turn one on or off</span></div>
+  const canAll=cur==='drill'&&s&&sess(s.id)&&need<m&&s.mode!=='beep'&&!(s.mode==='steps'&&!(s.random>0));
+  el.innerHTML=`<div class="row" style="justify-content:space-between"><b>Pods: this ${cur==='test'?'test':'drill'} uses ${need}</b><span class="muted">tap a number to turn one on or off</span></div>${canAll?`<button class="btn small" id="t-useall" style="margin:4px 0">Use all ${Math.min(m,12)} pods</button>`:''}
    <div class="podrow">${S.podOrder.map((id,i)=>`<button class="pc${busy.has(id)?' busy':''}" data-pod="${i}" aria-pressed="${on(i)}" aria-label="Pod ${i+1} ${on(i)?'on':'off'}"${set.includes(i)?'':' style="opacity:.55"'}>${i+1}</button>`).join('')}</div>
    ${anyBusy?'<p class="muted">Connecting…</p>':ok?`<p class="okbox">✓ Pod${set.length>1?'s':''} ${podList(set)} on and ready${m<need?`; ${need-m} more on-screen only`:''}.${extra?' Other pods are on too; Quick connect turns them off.':''}</p>${extra?'<button class="btn small" id="t-match">Quick connect (turn off unused)</button>':''}`:
      `<button class="btn go" id="t-match" style="min-height:56px">⚡ Quick connect</button><p class="note">Turns on pod${set.length>1?'s':''} ${podList(set)}${cur==='test'?' (the ones on your map)':''} and turns the rest off. Start does this for you too.</p>`}`}
 $('dr-pods').onclick=$('ts-pods').onclick=e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.id==='t-match')matchSet(needSet());
+  if(b.id==='t-useall'){const s=sess(S.sel.session);if(!s)return;s.pods=Math.min(12,S.podOrder.length);if(s.mode==='find'&&s.lit>=s.pods)s.lit=0;save();renderDrill();toast(`This drill now uses all ${s.pods} pods`)}
+  else if(b.id==='t-match')matchSet(needSet());
   else if(b.dataset.pod!=null){const i=+b.dataset.pod;podDev(i)?podOff(i):podOn(i)}};
 
 /* ---------- Arena ---------- */
