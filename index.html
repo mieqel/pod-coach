@@ -1,0 +1,1425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pod Coach</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0a1024"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes">
+<meta name="claude:search" content="A reaction-light training app for coaches that connects to BlazePod pods over Bluetooth. Pick a drill from colourful cards, adjust settings with big plus and minus buttons, run it full screen with a large timer, and track each client's results over time. Dark sports-app look with glowing pods.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday coaching tool, read at a glance from across a gym floor
+   IDEA a set of light pods on a dark rubber floor: every drill card shows its pods lit in its pattern
+   PICTURE the glowing pods: mini rows on drill cards, the full arena while training
+   COLOUR fixed night palette: charcoal floor, panel grey, lime for go, the pod colours as light
+   TYPE Barlow Condensed for numbers and titles, Barlow for text
+   LAYOUT phone first: header, content, bottom tab bar; laptop: cards in columns, run screen arena beside the numbers */
+:root{color-scheme:dark;--bg:#0a1024;--panel:#16203f;--panel2:#1f2b52;--line:#2b3a68;--ink:#f3f6ff;--mute:#a3afcf;--act:#27d3f0;--act2:#4140d8;--actink:#06101f;--bad:#ff5a6a;--ok:#2ee66b;--grad:linear-gradient(90deg,#4140d8,#20c9ec)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:linear-gradient(180deg,#1a3577 0,#0e1a3d 260px,#0a1024 560px) no-repeat,var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3,.num{font-family:"Barlow Condensed",Barlow,sans-serif;letter-spacing:-.01em;line-height:1.05;margin:0}
+h1,h2,.card h3,.tcard h3{font-style:italic}
+h1{font-size:28px}
+h2{font-size:32px}
+h3{font-size:22px}
+p{margin:0}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px max(4vw,16px);background:linear-gradient(#0a1024f5,#0a1024e0);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.top h1{flex:1;text-align:center;font-size:clamp(22px,6.5vw,30px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .ph{width:44px}
+.pill{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:8px 14px;min-height:44px;cursor:pointer;font-weight:600}
+.pill .dots{display:flex;gap:3px}
+.pill .dots i{width:9px;height:9px;border-radius:50%;background:#444b54}
+.pill .dots i.on{background:var(--ok);box-shadow:0 0 6px var(--ok)}
+main{padding:18px max(4vw,16px) 110px;max-width:1180px;margin:0 auto}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(5,1fr);background:#0b1430;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+.tabbar button{background:none;border:0;padding:10px 2px 12px;display:grid;justify-items:center;gap:3px;color:var(--mute);font-weight:600;font-size:14px;cursor:pointer;min-height:60px}
+.tabbar svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tabbar button{position:relative}
+.tabbar button[aria-current=true]{color:#fff}
+.tabbar button[aria-current=true]::after{content:"";position:absolute;left:22%;right:22%;bottom:4px;height:3px;border-radius:2px;background:var(--act);box-shadow:0 0 10px var(--act)}
+.tabbar button[aria-current=true] svg{filter:drop-shadow(0 0 6px #27d3f0aa)}
+.head{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px;margin-bottom:14px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:16px;scrollbar-width:none}
+.chip{flex:none;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:8px 16px;min-height:40px;cursor:pointer;font-weight:600;color:var(--mute)}
+.chip[aria-pressed=true]{background:var(--grad);color:#fff;border-color:transparent}
+.goal{border:1.5px solid #c9d3f0;border-radius:999px;padding:5px 16px;font-weight:500}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:14px}
+.card{--m:#888;text-align:left;border:2px solid #2a3d73;border-radius:18px;background:linear-gradient(160deg,color-mix(in srgb,var(--m) 22%,var(--panel)) 0,var(--panel) 62%);padding:16px;cursor:pointer;display:grid;gap:12px;color:var(--ink)}
+.card:hover{border-color:color-mix(in srgb,var(--m) 60%,var(--line))}
+.card h3{font-size:24px}
+.card .tag,.dcard .tag{justify-self:start;font-size:13px;font-weight:700;color:color-mix(in srgb,var(--m) 75%,#fff);background:color-mix(in srgb,var(--m) 18%,transparent);border-radius:999px;padding:2px 10px}
+.card .meta{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--mute);font-size:14px}
+.mini{display:flex;gap:8px;flex-wrap:wrap}
+.mini i{--c:#3a4048;width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 50% 40%,#30363d,#1b1f24);box-shadow:inset 0 0 0 3px #2b3138,0 3px 0 #0a0b0d;display:grid;place-items:center;font:700 14px "Barlow Condensed";font-style:normal;color:#111}
+.mini i.on{background:radial-gradient(circle at 50% 40%,#fff 0,var(--c) 50%,color-mix(in srgb,var(--c) 70%,#000));box-shadow:0 0 14px 2px color-mix(in srgb,var(--c) 55%,transparent),0 3px 0 #0a0b0d}
+.mini i.dim{opacity:.45}
+.mini.big i{width:clamp(44px,11vw,64px);height:clamp(44px,11vw,64px);font-size:20px}
+.btn{font:600 16px Barlow,sans-serif;border-radius:12px;padding:10px 18px;min-height:48px;cursor:pointer;border:1px solid #3a414a;background:var(--panel2);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn:hover{background:#2b3038}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.go{background:var(--grad);color:#fff;border:0}
+.btn.line{background:none;border:2px solid var(--act);color:var(--act)}
+.btn.go:hover{filter:brightness(1.06)}
+.btn.stop{background:var(--bad);border-color:var(--bad);color:#200}
+.btn.small{min-height:38px;padding:6px 12px;font-size:15px;border-radius:10px}
+.btn.ghost{background:none;border-color:transparent;color:var(--mute)}
+.btn.huge{width:100%;min-height:60px;font:600 20px Barlow,sans-serif;border-radius:999px}
+.back{background:#ffffff14;border:1.5px solid #ffffff38;color:#fff;font-weight:700;font-size:16px;padding:8px 16px 8px 12px;min-height:44px;border-radius:999px;cursor:pointer;display:inline-flex;gap:8px;align-items:center;margin-bottom:6px}.back:hover,.back:active{background:#ffffff26;border-color:var(--act)}.back .ar{font-size:20px;line-height:1}
+.panel{background:linear-gradient(160deg,#1d2a55,#141d3d);border:1px solid var(--line);border-radius:18px;padding:16px}
+.stack{display:grid;gap:14px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.muted{color:var(--mute);font-size:15px}
+.note{font-size:14px;color:var(--mute)}
+.split{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;align-items:start}
+.hero{--m:#888;border-radius:20px;padding:20px;background:radial-gradient(120% 120% at 0 0,color-mix(in srgb,var(--m) 30%,#15181c),#121418 70%);border:1px solid var(--line);display:grid;gap:14px}
+.hero h2{font-size:clamp(34px,7vw,46px)}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.fact{background:#14171b;border-radius:12px;padding:10px 12px}
+.fact small{display:block;color:var(--mute);font-size:13px}
+.fact b{font:700 24px "Barlow Condensed";white-space:nowrap}
+label.lab{display:grid;gap:6px;font-weight:600}
+select,input[type=text],textarea,.inp{font:16px Barlow,sans-serif;color:var(--ink);background:#111418;border:1px solid #3a414a;border-radius:12px;padding:10px 12px;min-height:48px;width:100%}
+:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+.toggles{display:flex;flex-wrap:wrap;gap:8px}
+.tog{display:flex;align-items:center;gap:10px;border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:8px 14px;min-height:48px;cursor:pointer;font-weight:600}
+.tog .sw{width:40px;height:24px;border-radius:12px;background:#3a414a;position:relative;flex:none}
+.tog .sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#cfd5db;transition:left .15s}
+.tog[aria-pressed=true] .sw{background:var(--act)}
+.srow{display:flex;align-items:center;gap:16px;width:100%;text-align:left;background:linear-gradient(90deg,#27407e,#1a2850);border:0;border-radius:18px;padding:20px;min-height:72px;font-size:19px;font-weight:500;cursor:pointer;color:var(--ink)}
+.srow svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.srow::after{content:"›";margin-left:auto;font-size:30px;line-height:1}
+.tcard{position:relative;display:block;width:100%;text-align:left;border:2px solid #2a3d73;border-radius:14px;overflow:hidden;cursor:pointer;padding:0;background:#10183a;color:var(--ink);aspect-ratio:16/10}
+.tcard:hover{border-color:var(--act)}
+.dcard{border-color:color-mix(in srgb,var(--m) 45%,#2a3d73)}.dcard .tag{background:color-mix(in srgb,var(--m) 35%,#000a)}.dcard h3{font-size:26px}.dcard{aspect-ratio:160/136}
+.tcard>svg{position:absolute;inset:0;width:100%;height:100%}
+.tcard .kind svg{flex:none}
+.tcard .tx{position:absolute;left:18px;top:16px;right:18px;display:grid;gap:6px;text-shadow:0 2px 10px #000c}
+.tcard h3{font-size:28px}
+.tcard .kind{display:flex;gap:6px;align-items:center;color:#d6def5;font-size:15px}
+.tcard .pop{position:absolute;right:12px;top:14px;background:linear-gradient(90deg,#9b2cf0,#c04cf5);color:#fff;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
+.tcard .best{position:absolute;right:12px;bottom:12px;background:#000a;border-radius:10px;padding:4px 10px;font-weight:600;font-size:14px}
+.thero{position:relative;margin:-18px calc(-1*max(4vw,16px)) 0;aspect-ratio:16/10;max-height:440px;overflow:hidden}
+.thero svg{width:100%;height:100%;display:block}
+.thero .back{position:absolute;left:max(4vw,16px);top:10px;background:#000000a0;border-color:#ffffff70;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);z-index:2}
+.tbody{position:relative;margin:-22px calc(-1*max(4vw,16px)) 0;padding:24px max(4vw,16px) 8px;border-radius:28px 28px 0 0;background:linear-gradient(180deg,#2a2f7a,#131c44 260px,#0a1024);display:grid;gap:16px}
+.tbody h2{font-size:34px}
+.tbody h4{margin:0 0 4px;font-size:18px}
+.info{display:flex;flex-wrap:wrap;gap:22px;justify-content:center}
+.info div{display:grid;justify-items:center;gap:6px;text-align:center;min-width:90px}
+.info i{width:64px;height:64px;border-radius:14px;background:#1d2a58;display:grid;place-items:center}
+.info svg{width:30px;height:30px;fill:none;stroke:#dfe6ff;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.info small{color:var(--mute);display:block}
+.steps{display:flex;flex-wrap:wrap;align-items:center;gap:6px 4px}
+.steps .s{display:grid;justify-items:center;gap:6px;font-weight:600}
+.steps .s i{width:34px;height:34px;border-radius:50%;border:3px solid #dfe6ff;box-sizing:border-box}
+.steps .a{color:var(--mute);margin:0 4px 22px}
+.stepedit{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.stepedit .n{font:700 20px "Barlow Condensed";width:28px}
+.stepedit select{width:auto;min-height:44px}
+#ts-place{user-select:none;-webkit-user-select:none}
+.pmap{position:relative;aspect-ratio:16/10;border-radius:14px;overflow:hidden;touch-action:none}
+.pmap>svg{position:absolute;inset:0;width:100%;height:100%}
+.slot{position:absolute;transform:translate(-50%,-118%);background:none;border:0;padding:0;cursor:pointer}
+.chipp{display:inline-flex;align-items:center;gap:6px;background:#0b1430ee;color:#fff;border:2px solid var(--c,#666);border-radius:999px;padding:5px 12px;font-weight:700;font-size:15px;white-space:nowrap;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.chipp i{width:9px;height:9px;border-radius:50%;background:var(--d,#666)}
+.slot .empty{display:inline-block;border:2px dashed #fffb;border-radius:999px;padding:4px 10px;font-size:13px;font-weight:600;color:#fff;background:#0008;white-space:nowrap}
+.slot.hl .chipp,.slot.hl .empty{background:var(--act);color:#06101f}
+.tray{display:flex;flex-wrap:wrap;gap:8px}
+.tray .chipp.used{opacity:.45}
+.chipp.sel{box-shadow:0 0 0 3px var(--act)}
+.dragghost{position:fixed;z-index:50;pointer-events:none;transform:translate(-50%,-50%) scale(1.15)}
+.grid.lay{position:relative;display:block;width:100%;aspect-ratio:16/10;max-height:60vh}
+.grid.lay .pod{position:absolute;width:20%;max-width:120px;transform:translate(-50%,-50%)}
+.qbtn{width:44px;height:44px;border-radius:50%;border:1.5px solid #8fa3d9;background:#ffffff10;color:#fff;font:700 20px Barlow,sans-serif;cursor:pointer;flex:none}
+.ping{stroke:#fff;stroke-width:1.6;fill-opacity:.22!important;transition:fill-opacity .2s}.taphint{font-size:14px;margin:-4px 0 10px}
+.dart{border-radius:14px;overflow:hidden;aspect-ratio:16/10;margin:-4px 0 12px;box-shadow:0 6px 20px #0006}.dart svg{width:100%;height:100%;display:block}
+.how{margin:10px 0 12px}.how h4{margin:0 0 6px}.how ol{margin:0;padding-left:20px;display:grid;gap:6px}.how li{color:#dfe7ff;line-height:1.4}
+.tip{display:grid;gap:8px;background:linear-gradient(120deg,#2b3aa0,#1a6f9a);border-radius:16px;padding:14px 16px;margin-bottom:16px}
+.tip b{font-size:17px}
+.tip p{color:#e3ebff}
+.sheet{position:fixed;inset:0;z-index:30;background:#0009;display:flex;align-items:flex-end;justify-content:center}
+.sheetbox{width:100%;max-width:640px;max-height:86vh;overflow:auto;background:linear-gradient(180deg,#22307a,#0f1838 200px);border-radius:24px 24px 0 0;padding:20px max(4vw,16px) calc(24px + env(safe-area-inset-bottom,0px));display:grid;gap:14px}
+.sheetbox h4{margin:0 0 2px;font-size:17px}
+.sheetbox p,.sheetbox li{color:#dfe6ff}
+.lb{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 12px;align-items:center}
+.lb .r{font:700 20px "Barlow Condensed";color:var(--act)}
+.tog[aria-pressed=true] .sw::after{left:19px;background:#18200a}
+.podrow{display:flex;flex-wrap:wrap;gap:8px}
+.pc{min-width:52px;min-height:52px;border-radius:50%;border:2px solid #3a414a;background:#15181c;font:700 20px "Barlow Condensed";cursor:pointer;color:var(--mute)}
+.pc[aria-pressed=true]{border-color:var(--ok);color:var(--ink);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 25%,transparent)}
+.pc.busy{border-color:#ffd23a;border-style:dashed}
+/* edit screen */
+.sec{display:grid;gap:4px}
+.sec>h3{font-size:20px;color:var(--mute);margin:10px 0 4px}
+.field{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.field:last-child{border-bottom:0}
+.field>div:first-child{display:grid;flex:1 1 180px}
+.field b{font-weight:600}
+.field small{color:var(--mute);font-size:14px}
+.step{display:flex;align-items:center;background:#111418;border:1px solid #3a414a;border-radius:14px;overflow:hidden}
+.step button{width:52px;height:52px;border:0;background:var(--panel2);font-size:28px;line-height:1;cursor:pointer}
+.step button:active{background:#343b44}
+.step input{width:76px;height:52px;border:0;background:none;text-align:center;font:700 24px "Barlow Condensed";color:var(--ink)}
+.step span{color:var(--mute);font-size:14px;padding-right:10px;margin-left:-8px}
+.seg{display:flex;background:#111418;border:1px solid #3a414a;border-radius:14px;padding:4px;gap:4px;flex-wrap:wrap}
+.seg button{flex:1;border:0;background:none;border-radius:10px;padding:10px 14px;min-height:44px;font-weight:600;color:var(--mute);cursor:pointer}
+.seg2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));flex:1 1 100%}
+.seg button[aria-pressed=true]{background:var(--grad);color:#fff}
+.swatch{display:flex;flex-wrap:wrap;gap:8px}
+.swatch button{--c:#fff;width:44px;height:44px;border-radius:50%;border:3px solid transparent;background:var(--c);cursor:pointer;box-shadow:inset 0 0 0 2px #0006}
+.swatch button[aria-pressed=true]::after{content:"✓";display:grid;place-items:center;height:100%;font-weight:800;color:#000;font-size:18px}
+.swatch button[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 3px var(--bg) inset,0 0 14px var(--c)}
+.modes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:8px}
+@media(max-width:520px){.modes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.mode{--m:#888;text-align:left;border:1px solid var(--line);background:#15181c;border-radius:14px;padding:10px 12px;cursor:pointer;display:flex;gap:10px;align-items:center;min-height:52px}
+.mode .mini i{width:18px;height:18px;box-shadow:none}
+.mode small{color:var(--mute);font-size:14px;line-height:1.35}
+.mode[aria-pressed=true]{border-color:var(--m);background:color-mix(in srgb,var(--m) 14%,#15181c);box-shadow:inset 0 0 0 1px var(--m)}
+/* run screen */
+.run{position:fixed;inset:0;z-index:10;background:var(--bg);display:grid;grid-template-rows:auto minmax(260px,1fr) auto;padding:max(12px,env(safe-area-inset-top,0px)) max(4vw,16px) max(14px,env(safe-area-inset-bottom,0px));gap:12px;overflow:auto}
+.runbar{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.clock{display:grid;grid-template-columns:1fr auto;align-items:end;gap:12px}
+.clock .num{font-size:clamp(72px,20vw,128px);font-variant-numeric:tabular-nums;line-height:.9}
+.clock .rd{text-align:right}
+.clock .rd b{font:700 40px "Barlow Condensed";display:block}
+.phase{font-weight:700;font-size:18px;color:var(--act)}
+.arena{position:relative;background:radial-gradient(120% 90% at 50% 0%,#1d2228,#0b0d10);border:1px solid var(--line);border-radius:20px;padding:clamp(14px,4vw,36px);display:grid;align-content:center;min-height:260px}
+.grid{display:grid;gap:clamp(12px,3vw,28px);justify-items:center}
+.pod{--c:#3a4048;position:relative;width:100%;max-width:150px;aspect-ratio:1;border-radius:50%;border:0;padding:0;cursor:pointer;background:radial-gradient(circle at 50% 38%,#3b424b,#22272d 62%,#15181c);box-shadow:0 10px 0 -2px #0a0b0d,inset 0 2px 0 #4a525c;touch-action:manipulation}
+.pod::before{content:"";position:absolute;inset:16%;border-radius:50%;background:radial-gradient(circle at 50% 40%,#2c3238,#1a1e22);box-shadow:inset 0 0 0 3px #2a3036}
+.pod.on::before{background:radial-gradient(circle at 50% 40%,#fff 0,var(--c) 45%,color-mix(in srgb,var(--c) 70%,#000) 100%);box-shadow:0 0 28px 8px color-mix(in srgb,var(--c) 70%,transparent),inset 0 0 0 3px color-mix(in srgb,var(--c) 60%,#fff)}
+.pod span{position:absolute;inset:auto 0 6%;text-align:center;font:600 13px Barlow,sans-serif;color:var(--mute)}
+.pod .bt{position:absolute;top:6%;right:14%;width:10px;height:10px;border-radius:50%;background:#2f8bff;box-shadow:0 0 6px #2f8bff}
+.target{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:2;display:flex;align-items:center;gap:8px;background:#000b;border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-weight:700;white-space:nowrap;max-width:calc(100% - 20px);overflow:hidden}
+.target i{width:22px;height:22px;border-radius:50%;flex:none}
+.target span{color:var(--mute);font-weight:600}
+.target b{font:700 22px "Barlow Condensed"}
+.arena .grid{margin-top:28px}
+.banner{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;text-align:center}
+.banner b{font:700 clamp(48px,12vw,96px)/1 "Barlow Condensed",sans-serif;text-shadow:0 4px 30px #000}
+.banner small{display:block;font-size:18px;color:var(--mute);margin-top:6px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.stat{background:var(--panel);border-radius:12px;padding:8px 10px}
+.stat small{display:block;font-size:13px;color:var(--mute)}
+.stat .num{font-size:30px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.players{display:grid;gap:6px}
+.players div{display:flex;justify-content:space-between;gap:10px;background:var(--panel);border-radius:10px;padding:8px 12px}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:8px}
+/* result */
+.big{font:700 clamp(72px,20vw,130px)/.9 "Barlow Condensed";font-style:italic;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.badge{display:inline-flex;gap:6px;align-items:center;background:color-mix(in srgb,var(--act) 18%,transparent);color:var(--act);border-radius:999px;padding:6px 14px;font-weight:700}
+.bars{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 12px;align-items:center;font-size:15px}
+.bar{height:12px;border-radius:6px;background:var(--act);min-width:4px}
+.bars .num{font-size:18px;text-align:right}
+/* pods & clients */
+.tune{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.tune .sl{display:grid;gap:2px}
+.tune input[type=range]{width:100%;height:28px;margin:0}
+.tune .sw{width:36px;height:36px;border-radius:50%;box-shadow:inset 0 0 0 2px #0006}
+.podcard{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;transition:background .2s}
+.podcard.tap{background:#2a3320}
+.podnum{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font:700 26px "Barlow Condensed";background:#15181c;border:3px solid #3a414a;grid-row:span 2}
+.podnum.on{border-color:var(--ok);box-shadow:0 0 12px color-mix(in srgb,var(--ok) 45%,transparent)}
+.podnum.busy{border-color:#ffd23a;border-style:dashed}
+.batt{height:6px;border-radius:3px;background:#2a2f36;overflow:hidden;max-width:160px}
+.batt i{display:block;height:100%;background:var(--ok)}
+.list{display:grid;gap:10px}
+.item{text-align:left;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;color:var(--ink);cursor:pointer;display:grid;gap:2px}
+.item[aria-current=true]{border-color:var(--act)}
+.item small{color:var(--mute);font-size:14px}
+.warn{background:#2a2312;border:1px solid #5a4a1a;border-radius:12px;padding:12px 14px;font-size:15px}
+.okbox{background:#16261a;border:1px solid #2c5a36;border-radius:12px;padding:12px 14px;font-size:15px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--mute);font-weight:500}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+code{background:#0e1013;padding:1px 6px;border-radius:6px;font-size:14px;overflow-wrap:anywhere}
+ol{padding-left:22px;margin:8px 0}
+li{margin-bottom:6px}
+details summary{cursor:pointer;font-weight:600}
+.toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);background:#2a3139;border:1px solid #444c56;border-radius:12px;padding:10px 14px;display:flex;gap:12px;align-items:center;z-index:20;box-shadow:0 8px 24px #0008}
+@media(min-width:900px){.run{grid-template-columns:minmax(0,1.4fr) minmax(300px,1fr);grid-template-rows:auto 1fr;column-gap:24px}.runbar{grid-column:1/-1}.arena{grid-row:2/5;grid-column:1}.clock,.stats,.players{grid-column:2}.run>.side{grid-column:2}}
+@media(max-width:820px){.split{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}.stat .num{font-size:24px}.stats{gap:6px}h2{font-size:28px}}
+@media(prefers-reduced-motion:no-preference){.pod::before{transition:background .08s,box-shadow .08s}}
+</style>
+</head>
+<body>
+<header class="top" id="top">
+  <button class="qbtn" id="help-b" aria-label="How this screen works">?</button><h1 id="title">Drills</h1>
+  <button class="pill" id="pill" aria-label="Pods"><span class="dots" id="pill-dots"></span><span id="pill-t">No pods</span></button>
+</header>
+<main>
+<div class="tip" id="tip" hidden></div>
+<!-- Drills library -->
+<section id="v-home">
+  <div class="head"><span class="muted">Pick a drill, or make your own</span><button class="btn small" id="d-new">+ New drill</button></div>
+  <div class="chips" id="cats"></div>
+  <div class="cards" id="d-grid"></div>
+</section>
+
+<!-- Drill setup -->
+<section id="v-drill" hidden>
+  <button class="back" data-go="home"><span class="ar">←</span>Back to drills</button>
+  <div class="split">
+    <div class="stack">
+      <div class="hero" id="dr-hero"></div>
+      <div class="facts" id="dr-facts"></div>
+      <div class="row"><button class="btn" data-act="edit">Edit settings</button><button class="btn ghost" data-act="dup">Duplicate</button><button class="btn ghost" data-act="del">Delete</button></div>
+    </div>
+    <div class="stack">
+      <div class="panel stack">
+        <label class="lab" for="run-client">Who's training?<select id="run-client"></select></label>
+      </div>
+      <div class="panel stack" id="dr-pods"></div>
+      <div class="panel stack" id="dr-place"></div>
+      <div class="toggles" id="dr-toggles"><button class="tog" id="t-sound" aria-pressed="true"><span class="sw"></span>Beeps</button><button class="tog" id="t-voice" aria-pressed="false"><span class="sw"></span>Voice coach</button></div>
+      <button class="btn go huge" id="go">Start</button>
+      <button class="btn line huge" id="go-hit" hidden>Start on hit</button>
+    </div>
+  </div>
+</section>
+
+<!-- Drill editor -->
+<section id="v-edit" hidden>
+  <div class="head"><button class="back" id="ed-back"><span class="ar">←</span>Back</button><button class="btn go small" id="ed-done">Save</button></div>
+  <div class="stack" id="ed"></div>
+</section>
+
+<!-- Result -->
+<section id="v-result" hidden>
+  <div class="split">
+    <div class="stack" id="res-main"></div>
+    <div class="stack" id="res-side"></div>
+  </div>
+</section>
+
+<!-- Clients -->
+<section id="v-clients" hidden>
+  <div class="split">
+    <div class="stack">
+      
+      <form class="row" id="c-form"><input type="text" id="c-name" placeholder="New client name" autocomplete="off" required style="flex:1 1 180px"><button class="btn go">Add</button></form>
+      <div class="list" id="c-list"></div>
+      <p class="note">Clients marked "sample" are examples; delete them once you add your own.</p>
+    </div>
+    <div class="stack">
+      <div class="panel stack" id="c-detail"></div>
+
+    </div>
+  </div>
+</section>
+
+<!-- Pods -->
+<section id="v-pods" hidden>
+  <div class="split">
+    <div class="stack">
+      <div class="head"><span class="muted" id="pods-sum"></span></div>
+      <div id="bt-check" class="warn"></div>
+      <div id="bt-status" class="warn" hidden></div>
+      <div class="row"><button class="btn go" id="bt-all" style="flex:1 1 160px">Connect all</button><button class="btn" id="bt-connect" style="flex:1 1 140px">+ Add a pod</button></div>
+      <p class="mute" style="font-size:14px;margin:0">Pod missing from the list? <button class="btn small ghost" id="bt-anydev" style="color:var(--act);padding:4px 6px">Show all nearby devices</button></p>
+      <div class="row"><button class="btn small" id="bt-ident">Show pod numbers</button><button class="btn small" id="bt-alloff">Turn all off</button></div>
+      <div class="list" id="bt-list"></div>
+    </div>
+    <div class="stack">
+      <div class="panel stack" id="dl-box">
+        <h3>Get the app file for Bluetooth</h3>
+        <p class="muted">Bluetooth is blocked inside claude.ai. Download the app as a file, then open it in Chrome on Android, Windows or Mac.</p>
+        <button class="btn go" id="dl">Download Pod Coach file</button>
+        <p class="note" id="dl-msg"></p>
+      </div>
+      <details class="panel" id="tune"><summary>Pod colours and brightness</summary><div id="tune-body" class="stack" style="margin-top:12px"></div></details>
+      <div class="panel">
+        <h3>Adding pods</h3>
+        <ol>
+          <li>Close the official BlazePod app fully, so it lets go of the pods.</li>
+          <li>Switch on the pod you want to add, press <b>+ Add a pod</b> and pick a <b>BlazePod</b> in the list.</li>
+          <li>Chrome's list also shows pods you've already added. If you pick one of those, the app flashes it and tells you, so just try the next one in the list.</li>
+          <li>Next time: switch the pods on and press <b>Connect all</b>.</li>
+        </ol>
+        <p class="note">Tap a real pod while not training and its card here lights up, so you can see which number it is. Use <b>Move up</b> to renumber.</p>
+      </div>
+      <details class="panel"><summary>Connection log (screenshot this for Claude)</summary><pre id="bt-log" style="white-space:pre-wrap;font-size:13px;margin:8px 0 0;max-height:320px;overflow:auto"></pre><div class="row" style="margin-top:8px"><button class="btn small" id="bt-forget">Clear pod list</button></div></details>
+      <p class="note">Pod commands come from community work by sasodoma (blazepod-hacking) and Snerls (blazepod) on GitHub. Not affiliated with BlazePod.</p>
+    </div>
+  </div>
+</section>
+
+<!-- Tests -->
+<section id="v-tests" hidden>
+  <div class="row" style="margin-bottom:14px"><input type="text" id="t-search" placeholder="Search tests" aria-label="Search tests" style="border-radius:999px;background:#1a2550"></div>
+  <div class="cards" id="t-grid"></div>
+</section>
+<section id="v-test" hidden>
+  <div class="thero" id="ts-art"></div>
+  <div class="tbody" id="ts-body"></div>
+  <div class="stack" style="margin-top:16px">
+    <div class="panel stack"><label class="lab" for="ts-client">Station 1: who's testing?<select id="ts-client"></select></label></div>
+    <div class="panel stack" id="ts-opt" hidden></div>
+    <div class="panel stack" id="ts-pods"></div>
+    <div class="panel stack" id="ts-place"></div>
+    <button class="btn go huge" id="ts-now">Start now</button>
+    <button class="btn line huge" id="ts-hit">Start on hit</button>
+    <p class="note">Start on hit: the first pod lights and the clock starts the moment it's hit, so the athlete starts when ready.</p>
+    <div class="panel stack" id="ts-board"></div>
+    <button class="btn ghost" id="ts-copy">Save a copy to my drills to change it</button>
+  </div>
+</section>
+<!-- Settings -->
+<section id="v-settings" hidden>
+  <div class="stack">
+    <button class="srow" data-go="clients"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.8 3.4-6 6.5-6s5.7 2.2 6.5 6"/><circle cx="17" cy="7" r="2.8"/><path d="M17 13c2.6 0 4.4 1.8 5 5"/></svg>Clients and results</button>
+    <button class="srow" data-go="pods"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="13" rx="9" ry="5"/><path d="M3 13v-2c0-2.8 4-5 9-5s9 2.2 9 5v2"/></svg>Pod settings</button>
+    <button class="srow" id="install-b" hidden style="border-color:var(--act)"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></svg>Install Pod Coach on this phone</button>
+    <button class="srow" data-go="prefs"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Preferences</button>
+    <button class="srow" data-go="backup"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v4h6V3M9 13h6M9 17h4"/></svg>Back up and restore</button>
+    <button class="srow" data-go="help"><svg viewBox="0 0 24 24"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg>Help</button>
+  </div>
+</section>
+<section id="v-prefs" hidden>
+  <div class="panel stack" id="pf"></div>
+</section>
+<section id="v-backup" hidden>
+      <div class="panel stack">
+        <h3>Back up or restore</h3>
+        <p class="note" style="margin-top:8px">Data is saved on this phone only. Copy a backup now and then, and paste it here on another device to restore.</p>
+        <div class="row" style="margin:10px 0"><button class="btn small" id="b-copy">Copy backup</button><button class="btn small" id="b-restore">Restore from text below</button></div>
+        <textarea id="b-text" rows="4" placeholder="Paste a backup here"></textarea>
+      </div>
+</section>
+<section id="v-help" hidden>
+  <div class="panel stack">
+    <h3>How it works</h3>
+    <ol>
+      <li><b>Pods tab:</b> add each pod once with + Add a pod. Next time, Connect all brings them back.</li>
+      <li><b>Drills tab:</b> pick a drill, choose who's training, press Start. Edit settings to change timing, colours and steps, or make your own with + New drill.</li>
+      <li><b>Tests tab:</b> standard performance tests with set-up, distances and steps. Start now counts down; Start on hit starts the clock on the first hit.</li>
+      <li><b>Results tab:</b> each client's history, progress bars and personal bests.</li>
+    </ol>
+    <p class="note">Your data stays on this phone. Use Back up and restore to move it to another device.</p>
+    <p class="note">Pod commands come from community work by sasodoma (blazepod-hacking) and Snerls (blazepod) on GitHub. Pod Coach is not made by or affiliated with BlazePod.</p>
+  </div>
+</section>
+</main>
+
+<!-- Full-screen training -->
+<section class="run" id="v-run" hidden>
+  <div class="runbar"><div><h3 id="run-name"></h3><span class="muted" id="run-who"></span></div><button class="btn stop" id="stop">Stop</button></div>
+  <div class="arena" id="arena"><div class="target" id="target" hidden></div><div class="grid" id="grid"></div><div class="banner" id="banner"></div></div>
+  <div class="side stack" style="align-content:start">
+    <div class="clock"><div><div class="phase" id="st-phase">Get ready</div><div class="num" id="st-time">0:00</div></div><div class="rd"><span class="muted">Round</span><b id="st-round">1/3</b></div></div>
+    <div class="stats">
+      <div class="stat"><small id="st-hits-l">Hits</small><div class="num" id="st-hits">0</div></div>
+      <div class="stat"><small>Avg ms</small><div class="num" id="st-avg">–</div></div>
+      <div class="stat"><small>Best ms</small><div class="num" id="st-best">–</div></div>
+      <div class="stat"><small>Miss / wrong</small><div class="num" id="st-miss">0/0</div></div>
+    </div>
+    <div class="players" id="st-players"></div>
+  </div>
+</section>
+
+<nav class="tabbar" id="tabbar">
+  <button data-go="home" aria-current="true"><svg viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20h-5v-6h-6v6H4z"/></svg>Drills</button>
+  <button data-go="tests"><svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M10 2.5h4M18.5 6.5l1.5-1.5"/></svg>Tests</button>
+  <button data-go="pods"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="14" rx="8.5" ry="4.5"/><path d="M3.5 14v-2.5c0-2.5 3.8-4.5 8.5-4.5s8.5 2 8.5 4.5V14"/></svg>Pods</button>
+  <button data-go="clients"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M8.5 16v-4M12 16V8M15.5 16v-6"/></svg>Results</button>
+  <button data-go="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>Settings</button>
+</nav>
+<div class="sheet" id="sheet" hidden><div class="sheetbox" role="dialog" aria-modal="true" aria-labelledby="sh-t"><div class="row" style="justify-content:space-between"><h2 id="sh-t"></h2><button class="btn small" id="sh-x">Close</button></div><div id="sh-b" class="stack"></div></div></div>
+<div class="toast" id="toast" hidden><span id="toast-t"></span><button class="btn small" id="toast-b">Undo</button></div>
+<script>
+{
+const COLORS={Red:'#ff3b3b',Green:'#2ee66b',Blue:'#2f8bff',Yellow:'#ffd23a',Cyan:'#26e0ff',Magenta:'#ff3fd2',Orange:'#ff8a1f',White:'#ffffff'};
+const MODES={steps:'Step sequence',beep:'Beep test (levels)',random:'Random reaction',sequence:'Sequence',home:'Home base',clearall:'Clear all',gonogo:'Go / No-go',find:'Find the colour',memory:'Memory pattern',multi:'Players compete'};
+const CAT={steps:'Agility',beep:'Stamina',random:'Reaction',sequence:'Footwork',home:'Footwork',clearall:'Speed',gonogo:'Decision',find:'Decision',memory:'Memory',multi:'Compete'};
+const MCOL={steps:'#4f7dff',beep:'#ff5a6a',random:'#26e0ff',sequence:'#ffd23a',home:'#ff8a1f',clearall:'#ff3fd2',gonogo:'#2ee66b',find:'#7dff9e',memory:'#b38bff',multi:'#ff3b3b'};
+const PCOL=['Red','Blue','Green','Yellow'];
+const HELP={steps:'Pods light in the exact order you set, each in its own colour. The clock runs until the last step is hit, with a time for every step.',beep:'Shuttle runs between 2 pods. A pod lights at the start of each shuttle; hit it before the next lights. Each level is faster. Ends after a set number of misses in a row.',random:'One pod lights at random. Hit it as fast as you can.',sequence:'Pods light in order 1, 2, 3… Good for footwork patterns.',home:'Alternates between pod 1 (home) and a random other pod. Great for shuttle runs.',clearall:'Every pod lights at once. Turn them all off as fast as possible; each full clear counts as one hit.',gonogo:'Hit the target colour only. Leave the other colour alone; it goes off by itself.',find:'Several pods light in different colours. Hit only the target colour; the rest are decoys.',memory:'Pods flash a pattern, then the client taps it back in order. The pattern grows by one each time.',multi:'Each player has a colour and their own pod lights at the same time. First to hit theirs scores.'};
+const $=id=>document.getElementById(id);
+const uid=()=>Math.random().toString(36).slice(2,9);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const fmt=s=>{s=Math.max(0,Math.ceil(s));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`};
+const ms=v=>v==null||isNaN(v)?'–':Math.round(v)+'';
+const secs=v=>{v=+(v/1000).toFixed(2);return v+' s'};
+const DEF={steps:null,random:0,dist:20,strike:2,startLevel:1,pods:4,rounds:3,work:30,rest:30,ready:3,dmin:500,dmax:1500,timeout:2000,color:'Blue',dcolor:'Red',dpct:30,endHits:0,players:2,lit:3,memStart:3};
+const EXTRA=[
+  {id:'s5',name:'Find the green',mode:'find',pods:4,lit:3,rounds:3,work:30,rest:30,dmin:400,dmax:1200,timeout:2500,color:'Green',dcolor:'Red',dpct:30,endHits:0},
+  {id:'s6',name:'Home base shuttle',mode:'home',pods:4,rounds:4,work:30,rest:30,dmin:0,dmax:300,timeout:0,color:'Cyan',dcolor:'Red',dpct:30,endHits:0},
+  {id:'s7',name:'Two-player race',mode:'multi',pods:4,players:2,rounds:3,work:30,rest:30,dmin:300,dmax:900,timeout:3000,color:'Red',dcolor:'Red',dpct:30,endHits:0},
+  {id:'s8',name:'Memory pattern',mode:'memory',pods:4,memStart:3,rounds:2,work:60,rest:30,dmin:600,dmax:600,timeout:0,color:'Yellow',dcolor:'Red',dpct:30,endHits:0}];
+const SAMPLE={
+  sessions:[
+    {id:'s1',name:'Reaction warm-up',mode:'random',pods:4,rounds:3,work:30,rest:20,dmin:300,dmax:1200,timeout:2000,color:'Cyan',dcolor:'Red',dpct:30},
+    {id:'s2',name:'Go / No-go decisions',mode:'gonogo',pods:6,rounds:4,work:40,rest:30,dmin:500,dmax:1500,timeout:1500,color:'Green',dcolor:'Red',dpct:35},
+    {id:'s3',name:'Footwork square',mode:'sequence',pods:4,rounds:3,work:45,rest:30,dmin:0,dmax:0,timeout:0,color:'Yellow',dcolor:'Red',dpct:30},
+    {id:'s4',name:'Clear-all sprints',mode:'clearall',pods:6,rounds:5,work:20,rest:40,dmin:800,dmax:1500,timeout:0,color:'Magenta',dcolor:'Red',dpct:30},
+    ...EXTRA],
+  clients:[{id:'c1',name:'Jordan (sample)'},{id:'c2',name:'Priya (sample)'}],
+  history:[
+    {client:'c1',session:'Reaction warm-up',date:'2026-11-16',hits:61,miss:6,err:0,avg:742,best:488},
+    {client:'c1',session:'Reaction warm-up',date:'2026-11-23',hits:66,miss:4,err:0,avg:701,best:470},
+    {client:'c1',session:'Reaction warm-up',date:'2026-11-30',hits:70,miss:3,err:0,avg:668,best:452},
+    {client:'c1',session:'Go / No-go decisions',date:'2026-11-30',hits:58,miss:5,err:4,avg:812,best:560},
+    {client:'c2',session:'Footwork square',date:'2026-11-25',hits:88,miss:0,err:0,avg:910,best:702},
+    {client:'c2',session:'Footwork square',date:'2026-12-02',hits:95,miss:0,err:0,avg:861,best:676}],
+  sel:{session:'s1',client:'c1',view:'c1'}
+};
+const TESTS=[
+ {id:'t-agility',name:'Agility T-test',kind:'time',ground:'field',pop:1,mode:'steps',pods:4,ready:3,layout:[[80,86],[80,50],[28,50],[132,50]],
+  steps:[[0,'Blue'],[1,'Red'],[2,'Magenta'],[3,'Yellow'],[1,'Red'],[0,'Green']],
+  setup:'Place 4 pods in a T: pod 1 at the base, pod 2 straight ahead at the middle of the top bar, pods 3 and 4 to its left and right. Start beside pod 1.',
+  dtext:'Base to top: 10 yd (9.14 m). Middle to each side: 5 yd (4.57 m).',
+  obj:'Sprint forward, shuffle left, shuffle right across, shuffle back to the middle, then backpedal to the start. Measures acceleration, deceleration and change of direction, with a time for every leg.',goals:['Agility','Power','Speed']},
+ {id:'t-beep',name:'Beep test',kind:'level',ground:'track',mode:'beep',pods:2,dist:20,strike:2,startLevel:1,ready:5,colors:['Cyan'],layout:[[24,74],[136,74]],
+  setup:'Place 2 pods 20 m apart on a flat surface. Start at pod 1.',dtext:'20 m between the pods. In a smaller space, save a copy and change the distance; the pace adjusts.',
+  obj:'Shuttle runs that get faster every level. A pod lights at the start of each shuttle; reach it and hit it before the next one lights. Two misses in a row ends the test. Gives your level and an estimated VO2 max.',goals:['Stamina','VO2 max','Test']},
+ {id:'t-505',name:'5-10-5 pro agility',kind:'time',ground:'track',mode:'steps',pods:3,ready:3,layout:[[28,74],[80,74],[132,74]],steps:[[1,'Blue'],[0,'Red'],[2,'Magenta'],[1,'Green']],
+  setup:'Place 3 pods in a straight line. Start at the middle pod (pod 2).',dtext:'5 yd (4.57 m) between each pod.',
+  obj:'Sprint 5 yd to one side, 10 yd across to the other, then 5 yd back through the middle. A standard test of lateral speed and change of direction.',goals:['Agility','Speed']},
+ {id:'t-4x10',name:'4 × 10 m shuttle',kind:'time',ground:'track',mode:'steps',pods:2,ready:3,layout:[[26,74],[134,74]],steps:[[0,'Blue'],[1,'Red'],[0,'Red'],[1,'Red'],[0,'Green']],
+  setup:'Place 2 pods 10 m apart. Start at pod 1.',dtext:'10 m between the pods; 4 runs, 40 m in total.',obj:'Four fast runs with three turns. Measures speed and agility over short, repeated efforts.',goals:['Speed','Agility']},
+ {id:'t-star',name:'Star agility test',kind:'time',ground:'field',mode:'steps',pods:5,ready:3,layout:[[80,68],[80,46],[132,68],[80,88],[28,68]],
+  steps:[[0,'Blue'],[1,'Red'],[0,'Cyan'],[2,'Red'],[0,'Cyan'],[3,'Red'],[0,'Cyan'],[4,'Red'],[0,'Green']],
+  setup:'Place pod 1 in the middle and pods 2 to 5 around it like a plus sign. Start at the middle.',dtext:'Middle to each outer pod: 5 m.',
+  obj:'Run out to each outer pod and back to the middle, in order. Tests multi-directional speed and turning.',goals:['Agility','Footwork']},
+ {id:'t-box',name:'Box reaction test',kind:'time',ground:'gym',mode:'steps',random:20,pods:4,ready:3,colors:['Cyan'],layout:[[56,58],[104,58],[56,84],[104,84]],
+  setup:'Place 4 pods in a square within arm\'s reach, on a table, the floor or a wall.',dtext:'About 60–80 cm apart.',
+  obj:'20 pods light one at a time in random order. Hit each as fast as you can; your score is the total time.',goals:['Reaction','Hand speed']},
+ {id:'t-react30',name:'30-second reaction test',kind:'hits',ground:'gym',mode:'random',pods:6,work:30,rounds:1,timeout:0,dmin:0,dmax:0,ready:3,colors:['Cyan'],layout:[[28,82],[44,62],[66,52],[94,52],[116,62],[132,82]],
+  setup:'Place 6 pods in a half circle around the athlete, 1 to 2 steps away.',dtext:'1–2 steps from the centre.',obj:'Pods light at random, one at a time. Hit as many as you can in 30 seconds.',goals:['Reaction','Footwork']},
+ {id:'t-plank',name:'Plank and reach test',kind:'hits',ground:'gym',mode:'sequence',pods:2,work:30,rounds:1,timeout:0,dmin:0,dmax:0,ready:5,colors:['Green'],layout:[[52,78],[108,78]],
+  setup:'Hold a high plank. Place 2 pods just beyond reach, one in front of each hand.',dtext:'About shoulder width plus 20 cm apart.',obj:'For 30 seconds, tap the lit pod while holding a solid plank. Score is total hits.',goals:['Core','Stability']},
+ {id:'t-decide',name:'Decision test',kind:'hits',ground:'gym',mode:'gonogo',pods:4,work:30,rounds:1,timeout:1500,dmin:300,dmax:900,dpct:35,ready:3,colors:['Green'],dcolors:['Red'],layout:[[56,58],[104,58],[56,84],[104,84]],
+  setup:'Place 4 pods in a square, 1 to 2 steps apart.',dtext:'1–2 steps apart.',obj:'Hit green, leave red alone. Score is green hits; wrong hits are counted.',goals:['Decisions','Reaction']}];
+const heal=s=>{if(!s)return s;if(!Array.isArray(s.colors)||!s.colors.length)s.colors=[s.color||'Blue'];if(!s.cmode)s.cmode='one';if(!Array.isArray(s.dcolors)||!s.dcolors.length)s.dcolors=[Object.keys(COLORS).find(c=>!s.colors.includes(c))||'Red'];if(!Array.isArray(s.pcolors))s.pcolors=PCOL.slice();return s};
+const normal=t=>{const s={...DEF,rounds:1,rest:30,timeout:0,dmin:0,dmax:0,cmode:'one',dcolors:['Red'],pcolors:PCOL.slice(),...JSON.parse(JSON.stringify(t))};if(Array.isArray(s.steps)&&Array.isArray(s.steps[0]))s.steps=s.steps.map(([p,c])=>({p,c}));s.colors=s.colors||[s.steps?.[0]?.c||'Cyan'];s.color=s.colors[0];return s};
+/* test difficulty options */
+const TOPT={'t-plank':1,'t-react30':1,'t-decide':1};
+const SPEEDS={std:['Standard'],hit:['Until hit',0,0,0],slow:['Slow',2000,500,800],med:['Medium',1200,250,400],fast:['Fast',700,100,150],random:['Random',1100,100,1500]};
+const topDef=t=>({pods:t.pods,speed:'std',order:t.mode==='sequence'?'alt':'rand',rule:t.mode==='gonogo'?'avoid':'all',hit:t.colors[0],avoid:(t.dcolors||['Red'])[0],work:t.work});
+function arcLay(n){if(n<2)return[[80,70]];return Array.from({length:n},(_,k)=>{const f=k/(n-1);return[Math.round(22+116*f),Math.round(84-34*Math.sin(Math.PI*f))]})}
+function applyOpt(t){const o=TOPT[t.id]&&S&&S.topt&&S.topt[t.id];if(!o)return t;const d=topDef(t),x={...t,colors:[o.hit],work:o.work,pods:o.pods};
+  if(o.pods!==t.pods)x.layout=arcLay(o.pods);
+  if(o.rule==='avoid'){x.mode='gonogo';x.dcolors=[o.avoid];x.dpct=t.dpct||35}else{x.mode=o.order==='alt'?'sequence':'random';delete x.dcolors}
+  if(o.speed!=='std'){const v=SPEEDS[o.speed];x.timeout=v[1];x.dmin=v[2];x.dmax=v[3]}
+  const diff=[];if(o.pods!==d.pods)diff.push(o.pods+' pods');if(o.speed!=='std')diff.push(SPEEDS[o.speed][0]);
+  if(o.rule!==d.rule||o.hit!==d.hit||o.avoid!==d.avoid)diff.push(o.rule==='avoid'?`${o.hit}, avoid ${o.avoid}`:`${o.hit} lights`);
+  if(o.rule==='all'&&o.order!==d.order)diff.push(o.order==='alt'?'in turn':'random order');if(o.work!==d.work)diff.push(o.work+' s');
+  x.vkey=diff.join(' · ');x.vlabel=x.vkey;return x}
+const test=id=>{const t=TESTS.find(t=>t.id===id);return t&&applyOpt(t)};
+let S;
+try{S=JSON.parse(localStorage.getItem('podcoach')||'null')}catch(e){S=null}
+if(!S)S=window.claude?.hot?.data?.sessions?window.claude.hot.data:JSON.parse(JSON.stringify(SAMPLE));
+if(typeof S!=='object'||Array.isArray(S))S={};
+for(const [k,v] of Object.entries(SAMPLE))if(S[k]==null||Array.isArray(v)!==Array.isArray(S[k])||typeof v!==typeof S[k])S[k]=JSON.parse(JSON.stringify(v));
+if(S.sel)for(const k in SAMPLE.sel)if(S.sel[k]===undefined)S.sel[k]=SAMPLE.sel[k];
+S.sessions=S.sessions.filter(s=>s&&typeof s==='object'&&s.id);
+if(!S.v2){S.v2=1;for(const x of EXTRA)if(!S.sessions.some(y=>y.id===x.id))S.sessions.push(JSON.parse(JSON.stringify(x)))}
+if(!Array.isArray(S.podOrder))S.podOrder=[];
+if(!S.v3){S.v3=1;S.sound=true;S.voice=false}
+S.sessions.forEach(heal);
+for(const s of S.sessions)for(const k in DEF)if(s[k]==null)s[k]=DEF[k];
+for(const s of S.sessions){if(!Array.isArray(s.colors)||!s.colors.length)s.colors=[s.color];if(!s.cmode)s.cmode='one';if(!Array.isArray(s.dcolors)||!s.dcolors.length)s.dcolors=[s.dcolor];if(!Array.isArray(s.pcolors))s.pcolors=PCOL.slice();s.color=s.colors[0]}
+const CMODES={random:'Random',cycle:'In order',pod:'One per pod',round:'Change each round'};
+const PRESETS={'All colours':Object.keys(COLORS),'Warm':['Red','Orange','Yellow','Magenta'],'Cool':['Blue','Cyan','Green'],'Traffic light':['Green','Yellow','Red']};
+const pcol=(s,p)=>(s.pcolors||PCOL)[p]||PCOL[p];
+S.sel=S.sel||{};
+let saveT=0;const saveNow=()=>{clearTimeout(saveT);saveT=0;try{localStorage.setItem('podcoach',JSON.stringify(S))}catch(e){}};
+const save=()=>{clearTimeout(saveT);saveT=setTimeout(saveNow,300)};
+addEventListener('pagehide',saveNow);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()});
+window.claude?.hot?.snapshot?.(()=>S);
+const sess=id=>S.sessions.find(s=>s.id===id);
+const client=id=>S.clients.find(c=>c.id===id);
+
+/* toast with undo */
+let undoFn=null,toastT;
+function toast(msg,undo){$('toast-t').textContent=msg;undoFn=undo;$('toast-b').hidden=!undo;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,undo?6000:4500)}
+$('toast-b').onclick=()=>{undoFn&&undoFn();$('toast').hidden=true};
+
+/* navigation */
+const VIEWS=['home','drill','edit','result','clients','pods','tests','test','settings','prefs','backup','help'];let cur='home',lastTab='home';
+const TITLES={home:'Drills',drill:'Drill',edit:'Edit drill',result:'Result',clients:'Results',pods:'My pods',tests:'Tests',test:'Test',settings:'Settings',prefs:'Sound & voice',backup:'Backup',help:'Help'};
+const TABOF={home:'home',drill:'home',edit:'home',tests:'tests',test:'tests',pods:'pods',clients:'clients',settings:'settings',prefs:'settings',backup:'settings',help:'settings'};
+function show(v,push=true){
+  if(R&&v!=='run')return;
+  cur=v;for(const x of VIEWS)$('v-'+x).hidden=x!==v;
+  const tab=TABOF[v]||lastTab;lastTab=tab;$('title').textContent=TITLES[v]||'';$('top').classList.toggle('flat',v==='test');
+  for(const b of $('tabbar').children)b.setAttribute('aria-current',b.dataset.go===tab);
+  if(v==='home')renderHome();if(v==='drill')renderDrill();if(v==='edit')renderEdit();if(v==='clients')renderClients();if(v==='pods')renderPods();if(v==='tests')renderTests();if(v==='test')renderTest();if(v==='prefs')renderPrefs();
+  renderTip(v);window.scrollTo(0,0);
+  if(push)try{history.pushState({v},'')}catch(e){}
+}
+try{history.replaceState({v:'home'},'')}catch(e){}
+window.addEventListener('popstate',e=>{if(R){try{history.pushState({v:'run'},'')}catch(x){}return}show(e.state?.v||'home',false)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)show(b.dataset.go)});
+$('pill').onclick=()=>show('pods');
+/* explanations for every screen: [short tip, [[heading, text], ...]] */
+const GUIDE={
+ home:['Pick a drill card to set it up and start. Cards show the pods lit in that drill\'s pattern.',[['Drill cards','Each card is a ready-made training. The coloured pods show its pattern; underneath are the pods it uses, rounds and total time. Use the filters (Reaction, Footwork…) to narrow the list.'],['Starting a drill','Tap a card, choose who\'s training, then press Start. Start switches on the right pods for you.'],['Making your own','+ New drill makes a blank drill. You can change everything: type, timing, how long lights stay on, colours and steps.'],['Drill types','Random reaction, Sequence, Home base, Clear all, Go / No-go, Find the colour, Memory pattern, Players compete, Step sequence (your own order, timed) and Beep test (levels).']]],
+ drill:['Choose who\'s training, press Quick connect if needed, then Start.',[['Settings summary','The tiles show pods, rounds, rest, how long a light stays on and total time. Edit settings changes them.'],['Who\'s training','Pick a client to save the result to their history. Pick "No client" for a quick go that isn\'t saved.'],['Quick connect','Switches on exactly the pods this drill needs and turns the others off, so the pods match the training. Start does this too if they aren\'t on yet. Tap a pod number to switch one on or off by hand.'],['Beeps and voice coach','Beeps mark each light and countdown. Voice coach calls out rounds, rests, colours and times.'],['Start on hit','For step sequences: the first pod lights and the clock starts when it\'s hit.']]],
+ edit:['Every change saves straight away. Use − and + or type a number.',[['Drill type','Choose how the pods behave. The line under the types explains the one you picked.'],['Lights','How long a light stays on (until hit, or a set time before it counts as a miss and moves on) and the gap before the next light.'],['Colours','Pick one or more colours and how they\'re used: random, in order, one per pod, or a new colour each round.'],['Timing','Pods, rounds, round length, rest and the get-ready countdown. A round can also end after a number of hits.'],['Steps','For step sequences: set each step\'s pod and colour, add or remove steps, or switch to random order.']]],
+ tests:['Standard fitness tests with set-up, distances and steps. Tap one to see how to set it up.',[['Test cards','The picture shows where the pods go and the route between them. Timed tests score the fastest time; level tests score how far you get; score tests count hits.'],['Best results','Once a client has done a test, their best shows on the card.'],['Search','Type a name or goal, such as agility or stamina.']]],
+ test:['Read the set-up, place your pods on the map, then Start now or Start on hit.',[['Set-up and distances','How to lay out the pods and how far apart. Distances are given in yards and metres.'],['Steps','The order the pods light, with their colours. The number is the spot on the map.'],['Place your pods','Drag each of your pods onto its spot on the map (or tap a pod, then a spot). Light them up shows each pod in its spot\'s colour so you can carry it to the right place. The app remembers this for each test.'],['Quick connect','Turns on the pods you placed on the map and turns the rest off.'],['Start now or Start on hit','Start now counts down, then the first pod lights. Start on hit lights the first pod and starts the clock when it\'s hit.'],['Leaderboard','Each client\'s best on this test. Save a copy to your drills to change the test.']]],
+ result:['Your score, how it compares, and where to improve.',[['Big number','Hits, time or level, depending on the drill.'],['Badges','Show a new personal best compared with earlier results for this client.'],['Time for each step','In timed tests, the red bar is the slowest leg: the one to work on.'],['Go again','Runs the same drill or test straight away.']]],
+ pods:['Add each pod once, then Connect all brings them back every time.',[['Add a pod','Switch on one pod, press + Add a pod and pick a BlazePod in the list. Chrome lists pods you\'ve already added too; if you pick one of those it flashes and the app tells you.'],['Connect all','Reconnects every pod you\'ve added, in the same order.'],['Pod numbers','Show pod numbers lights each pod in turn. Tap a real pod and its card here lights up. Move up changes the numbering.'],['Battery','Each connected pod shows its battery. The bar turns red under 20%.'],['Colours and brightness','Set pod brightness, check each colour on the pods, and fine-tune any colour with the sliders.'],['If a pod won\'t connect','Close the BlazePod app, make sure the pod is on, and turn off other Bluetooth devices: phones only allow a limited number of connections. Screenshot the connection log for help.']]],
+ clients:['Pick a client to see their progress and history.',[['Clients','Add a client by name. Pick them before a drill or test and their results save here.'],['Progress','Bars for each drill or test over time. For reaction and timed results shorter is faster; for the beep test longer is better.'],['History','Every session with its result. Remove an entry if it was a mistake (you can undo).']]],
+ settings:['Everything that isn\'t training lives here.',[['Clients and results','Same as the Results tab.'],['Pod settings','Connect, number and tune your pods.'],['Preferences','Beeps and voice coach.'],['Back up and restore','Copy all your data to move it to another phone.'],['Help','How the app works and credits.']]],
+ prefs:['Sound and voice settings for training.',[['Beeps','A beep for each light, the countdown and the end of rounds.'],['Voice coach','Spoken rounds, rests, colour calls and finishing times. Uses the phone\'s voice.']]],
+ backup:['Your data is stored on this phone only.',[['Copy backup','Copies all drills, clients and results as text. Paste it somewhere safe, like a note or email to yourself.'],['Restore','Paste a backup into the box and press Restore. You can undo straight after.']]],
+ help:['The basics of the app in one place.',[]]};
+function renderTip(v){const g=GUIDE[v],el=$('tip');S.tips=S.tips||{};
+  if(!g||S.tips[v]||v==='help'){el.hidden=true;return}
+  el.hidden=false;el.innerHTML=`<b>How this works</b><p>${g[0]}</p><div class="row"><button class="btn small" id="tip-more">Explain more</button><button class="btn small ghost" id="tip-ok" style="color:#fff">Got it</button></div>`}
+$('tip').onclick=e=>{if(e.target.id==='tip-ok'){S.tips[cur]=1;save();renderTip(cur)}if(e.target.id==='tip-more')openGuide(cur)};
+function openGuide(v){const g=GUIDE[v]||GUIDE.home;$('sh-t').textContent=TITLES[v]||'Help';
+  $('sh-b').innerHTML=`<p>${g[0]}</p>`+g[1].map(([h,t])=>`<div><h4>${h}</h4><p>${t}</p></div>`).join('')+`<button class="btn small ghost" id="sh-reset" style="justify-self:start">Show the tip cards again on every screen</button>`;$('sheet').hidden=false;$('sh-x').focus()}
+$('help-b').onclick=()=>openGuide(cur);
+$('sheet').onclick=e=>{if(e.target.id==='sheet'||e.target.id==='sh-x')$('sheet').hidden=true;if(e.target.id==='sh-reset'){S.tips={};save();$('sheet').hidden=true;renderTip(cur);toast('Tip cards are back')}};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('sheet').hidden=true});
+function renderPill(){const n=S.podOrder.length,on=podCount();
+  $('pill-dots').innerHTML=S.podOrder.slice(0,12).map((_,i)=>`<i class="${podDev(i)?'on':''}"></i>`).join('');
+  $('pill-t').textContent=n?`${on} of ${n} on`:'Add pods'}
+
+/* ---------- Bluetooth (BlazePod protocol) ---------- */
+const DEVS=new Map();
+function podDev(i){const d=DEVS.get(S.podOrder[i]);return d&&d.ready&&d.device.gatt.connected?d:null}
+function podCount(){let n=0;for(let i=0;i<S.podOrder.length;i++)if(podDev(i))n++;return n}
+const U={uart:'6e400001-b5a3-f393-e0a9-e50e24dcca9e',rx:'6e400002-b5a3-f393-e0a9-e50e24dcca9e',csvc:'50c97bfa-4cb8-4c84-b745-0e58a0280cd6',col:'50c912a2-4cb8-4c84-b745-0e58a0280cd6',tsvc:'50c928bd-4cb8-4c84-b745-0e58a0280cd6',tap:'50c9727e-4cb8-4c84-b745-0e58a0280cd6'};
+const toHex=b=>[...b].map(x=>x.toString(16).padStart(2,'0')).join('');
+const fromHex=h=>new Uint8Array((h.replace(/0x/gi,'').replace(/[^0-9a-f]/gi,'').match(/../g)||[]).map(x=>parseInt(x,16)));
+function authCode(mfr){const t=mfr.slice(-5),poly=(0xEDB88321+(t[0]%50))>>>0;let c=0xFFFFFFFF;
+  for(const x of t.slice(1)){c=(c^x)>>>0;for(let k=0;k<8;k++)c=c&1?((c>>>1)^poly)>>>0:c>>>1}
+  c=(c^0xFFFFFFFF)>>>0;c=(c+((c<<3)>>>0))>>>0;c=(c^(c>>>11))>>>0;c=(c+((c<<15)>>>0))>>>0;
+  return new Uint8Array([0x73,0x65,0x61,c&255,(c>>>8)&255,(c>>>16)&255,(c>>>24)&255])}
+/* Pod LEDs need pure, full-strength values; screen hex colours look washed out or shifted on them */
+const LED={Red:[255,0,0],Green:[0,255,0],Blue:[0,0,255],Yellow:[255,170,0],Cyan:[0,255,255],Magenta:[255,0,170],Orange:[255,45,0],White:[255,255,255]};
+const HEXN=Object.fromEntries(Object.entries(COLORS).map(([k,v])=>[v,k]));
+const ledRGB=n=>(S.led&&S.led[n])||LED[n];
+function colorBytes(col){if(!col)return new Uint8Array([0,0,0]);const n=HEXN[col];const rgb=n?ledRGB(n):[1,3,5].map(k=>parseInt(col.slice(k,k+2),16));
+  const f=Math.max(.1,Math.min(1,(S.bright??100)/100));const [r,g,b]=rgb.map(v=>Math.round(v*f));return new Uint8Array([g,b,r,1])}
+function btWrite(dev,bytes){if(!dev.cc)return;const k=bytes.join(',');
+  if(dev.pend){dev.pend=bytes;return}
+  if(!dev.busy&&dev.lastK===k)return;
+  dev.pend=bytes;
+  dev.q=dev.q.then(async()=>{const b=dev.pend;dev.pend=null;if(!b||!dev.cc)return;const kk=b.join(',');if(kk===dev.lastK)return;dev.busy=true;
+    try{await (dev.cc.writeValueWithoutResponse?dev.cc.writeValueWithoutResponse(b):dev.cc.writeValue(b));dev.lastK=kk}
+    catch(e){dev.lastK=null;blog('colour write failed: '+e.message)}finally{dev.busy=false}})}
+function flashDev(d,col=COLORS.Green,times=1){for(let k=0;k<times;k++){setTimeout(()=>btWrite(d,colorBytes(col)),k*500);setTimeout(()=>btWrite(d,colorBytes(null)),k*500+300)}}
+function btStatus(msg,good){const el=$('bt-status');el.hidden=!msg;el.className=good?'okbox':'warn';el.textContent=msg||''}
+function btCheck(){const el=$('bt-check');el.hidden=false;
+  if(window.claude){el.textContent="Bluetooth is blocked inside claude.ai. Use the download button, then open the file in Chrome.";return}
+  if(!navigator.bluetooth){el.textContent=window.isSecureContext?"This browser has no Bluetooth support. Use Chrome on Android, Windows or Mac.":"Chrome won't allow Bluetooth for a file opened this way.";return}
+  el.hidden=true}
+let mfrWhy='';const T0=performance.now();
+function blog(m){const el=$('bt-log');if(!el)return;el.textContent+=((performance.now()-T0)/1000).toFixed(1)+'s  '+m+'\n';el.scrollTop=1e9}
+function readMfr(device){return new Promise(async res=>{
+  if(device._once){const o=device._once;device._once=null;blog('using pasted broadcast data '+toHex(o));return res(o)}
+  if(!device.watchAdvertisements){mfrWhy='Chrome has no watchAdvertisements (flag not active)';return res(null)}
+  let done=false,seen=0;const on=ev=>{seen++;let best=null;ev.manufacturerData?.forEach(dv=>{const u=new Uint8Array(dv.buffer,dv.byteOffset,dv.byteLength);if(u.length>=5&&(!best||u.length>best.length))best=u});
+    if(best&&!done){blog('read broadcast data '+toHex(best));done=true;device.removeEventListener('advertisementreceived',on);res(best)}};
+  device.addEventListener('advertisementreceived',on);
+  try{await device.watchAdvertisements()}catch(e){mfrWhy='watchAdvertisements error: '+e.name+' '+e.message;return res(null)}
+  setTimeout(()=>{if(!done){done=true;mfrWhy=seen?'broadcasts heard but no manufacturer data':'no broadcasts heard in 8 s (is the pod switched on and not connected to another app or tab?)';device.removeEventListener('advertisementreceived',on);res(null)}},8000)})}
+const REQ={filters:[{namePrefix:'BlazePod'}],optionalServices:[U.uart,U.csvc,U.tsvc,'battery_service'],optionalManufacturerData:[0x09D7]};
+async function btConnect(all){
+  if(!navigator.bluetooth){btCheck();return btStatus($('bt-check').textContent)}
+  let device;
+  try{device=await navigator.bluetooth.requestDevice(all===true?{acceptAllDevices:true,optionalServices:REQ.optionalServices,optionalManufacturerData:REQ.optionalManufacturerData}:REQ);blog('picked '+(device.name||'(no name)'))}
+  catch(err){return btStatus(err.name==='NotFoundError'?'No pod picked. Press + Add a pod to try again.':err.name==='SecurityError'?"Bluetooth is blocked on this page. Open the downloaded file in Chrome.":'Could not open the pod list: '+err.message)}
+  const idx=S.podOrder.indexOf(device.id);
+  if(idx>=0&&podDev(idx)){blog('picked pod '+(idx+1)+' again');flashDev(podDev(idx),COLORS.White,3);flashCard(idx);
+    return btStatus(`That one is Pod ${idx+1}, which is already connected (it's flashing white). Press + Add a pod again and pick a different BlazePod in the list.`)}
+  if(idx>=0)btStatus(`That's Pod ${idx+1}. Reconnecting it…`,true);else btStatus('Connecting the new pod…',true);
+  const ok=await enqueue(()=>btSetup(device));
+  if(ok&&idx<0)btStatus(`Added as Pod ${S.podOrder.indexOf(device.id)+1}. Switch on the next one and press + Add a pod.`,true);
+  else if(ok)btStatus('');
+}
+let connecting=false;const busy=new Set();let opQ=Promise.resolve();
+const enqueue=fn=>(opQ=opQ.then(fn).catch(e=>{blog('ERROR '+e.message)}));
+async function findDevice(id){const d=DEVS.get(id);if(d)return d.device;try{return (await navigator.bluetooth.getDevices()).find(x=>x.id===id)}catch(e){return null}}
+function podOn(i){const id=S.podOrder[i];if(!id||busy.has(id)||podDev(i))return opQ;busy.add(id);refreshPods();
+  return enqueue(async()=>{try{const d=await findDevice(id);if(!d){toast(`Chrome doesn't remember pod ${i+1}. Use + Add a pod for it again.`);return}
+    if(!await btSetup(d,true))toast(`Pod ${i+1} didn't connect. Is it switched on?`)}finally{busy.delete(id);refreshPods()}})}
+function podOff(i){const d=DEVS.get(S.podOrder[i]);if(!d||!podDev(i))return;d.userDis=true;btWrite(d,colorBytes(null));d.q.then(()=>{try{d.device.gatt.disconnect()}catch(e){}})}
+function matchSession(need){if(R)return;const m=S.podOrder.length;
+  for(let i=need;i<m;i++)podOff(i);for(let i=0;i<Math.min(need,m);i++)podOn(i);
+  enqueue(()=>{const n=podCount();toast(m<need?`${n} real pods on. This drill uses ${need}; the rest are on-screen only.`:`${n} of ${need} pods ready.`)})}
+async function pruneStale(){if(!navigator.bluetooth?.getDevices||R)return 0;
+  const ids=new Set((await navigator.bluetooth.getDevices()).map(d=>d.id));
+  if(!S.podOrder.some(id=>ids.has(id)))return 0;
+  const keep=S.podOrder.filter(id=>ids.has(id)||DEVS.get(id)?.ready),gone=S.podOrder.length-keep.length;if(!gone)return 0;
+  const remap=S.podOrder.map(id=>keep.indexOf(id));
+  for(const k in S.place||{})S.place[k]=S.place[k].map(j=>j>=0&&remap[j]!=null?remap[j]:-1);
+  if(S.mfr)for(const id in S.mfr)if(!keep.includes(id))delete S.mfr[id];
+  S.podOrder=keep;save();blog('removed '+gone+' old pod entr'+(gone>1?'ies':'y')+' Chrome no longer knows');refreshPods();return gone}
+function connectAll(silent){return enqueue(()=>connectAllNow(silent))}
+async function connectAllNow(silent){
+  if(!navigator.bluetooth?.getDevices){if(!silent)btStatus("This Chrome doesn't remember pods. Use + Add a pod for each one.");return}
+  if(connecting)return;connecting=true;
+  try{
+    const pr=await pruneStale();if(pr&&!silent)toast(`Cleaned up ${pr} old pod${pr>1?'s':''} that couldn't connect any more`);
+    const list=await navigator.bluetooth.getDevices();
+    const known=list.filter(d=>(d.name||'').startsWith('BlazePod')&&S.podOrder.includes(d.id));
+    known.sort((a,b)=>S.podOrder.indexOf(a.id)-S.podOrder.indexOf(b.id));
+    const todo=known.filter(d=>!(DEVS.get(d.id)?.ready&&d.gatt.connected));
+    if(!todo.length){if(!silent)btStatus(known.length?'All your pods are already connected.':'No pods remembered yet. Use + Add a pod once for each pod.',!!known.length);return}
+    blog('connecting '+todo.length+' remembered pod(s)');
+    let ok=0;
+    for(let k=0;k<todo.length;k++){btStatus(`Connecting pod ${S.podOrder.indexOf(todo[k].id)+1}… (${k+1} of ${todo.length})`,true);if(await btSetup(todo[k],true))ok++}
+    btStatus(`${ok} of ${todo.length} pod${todo.length===1?'':'s'} connected.`+(ok<todo.length?' Switch the others on and press Connect all again.':''),ok===todo.length);setTimeout(()=>btStatus(''),6000);
+  }catch(e){blog('connect all failed: '+e.message);if(!silent)btStatus('Could not reconnect: '+e.message)}
+  finally{connecting=false;refreshPods()}
+}
+let pendingDev=null;
+async function btSetup(device,quiet){
+  busy.add(device.id);refreshPods();
+  try{
+    const mfr=await readMfr(device);
+    if(!mfr){blog('no broadcast data: '+mfrWhy);if(!quiet){pendingDev=device;btStatus('');renderPodsList(true)}return false}
+    const gatt=await device.gatt.connect();
+    const rx=await (await gatt.getPrimaryService(U.uart)).getCharacteristic(U.rx);
+    await rx.writeValue(authCode(mfr));blog('hello sent');
+    let dev=DEVS.get(device.id);
+    if(!dev){dev={device,q:Promise.resolve(),tries:0};DEVS.set(device.id,dev);
+      device.addEventListener('gattserverdisconnected',()=>{dev.ready=false;const n=S.podOrder.indexOf(device.id)+1;blog('pod '+n+' disconnected');refreshPods();
+        if(!dev.userDis&&dev.tries<3){dev.tries++;toast('Pod '+n+' dropped, reconnecting…');setTimeout(()=>enqueue(()=>btSetup(device,true)),1500)}else if(!dev.userDis)toast('Pod '+n+' disconnected')})}
+    dev.userDis=false;dev.q=Promise.resolve();dev.lastK=null;dev.pend=null;dev.busy=false;
+    dev.cc=await (await gatt.getPrimaryService(U.csvc)).getCharacteristic(U.col);
+    const tc=await (await gatt.getPrimaryService(U.tsvc)).getCharacteristic(U.tap);
+    if(!dev.onTap)dev.onTap=e=>{const v=new Uint8Array(e.target.value.buffer);dev.lastK=null;dev.last=toHex(v);const j=S.podOrder.indexOf(device.id),i=R&&R.map?R.map.indexOf(j):j;if(!R)flashSlot(j);
+      const msv=(v[1]|(v[2]<<8)|(v[3]<<16)|(v[4]<<24))>>>0;
+      if(R&&(R.phase==='work'||R.phase==='arm'))hit(i,(v[0]===0x21||v[0]===0x25)?msv:0);
+      else if(!R)flashCard(i)};
+    if(dev.tc&&dev.tc!==tc)dev.tc.removeEventListener('characteristicvaluechanged',dev.onTap);
+    dev.tc=tc;tc.addEventListener('characteristicvaluechanged',dev.onTap);
+    await tc.startNotifications();
+    try{const bc=await (await gatt.getPrimaryService('battery_service')).getCharacteristic('battery_level');dev.bat=(await bc.readValue()).getUint8(0)}catch(e){dev.bat=null}
+    if(!S.podOrder.includes(device.id)){const hx=toHex(mfr);S.mfr=S.mfr||{};
+      const live=new Set(await navigator.bluetooth.getDevices().then(l=>l.map(d=>d.id)).catch(()=>S.podOrder));
+      const old=S.podOrder.findIndex(id=>S.mfr[id]===hx&&!live.has(id)&&!DEVS.get(id)?.ready);
+      if(old>=0){blog('same pod as old Pod '+(old+1)+', keeping its number');delete S.mfr[S.podOrder[old]];S.podOrder[old]=device.id}else S.podOrder.push(device.id);
+      S.mfr[device.id]=hx;save()}
+    else{S.mfr=S.mfr||{};if(S.mfr[device.id]!==toHex(mfr)){S.mfr[device.id]=toHex(mfr);save()}}
+    dev.ready=true;dev.tries=0;pendingDev=null;
+    const n=S.podOrder.indexOf(device.id)+1;blog('pod '+n+' ready'+(dev.bat!=null?' · battery '+dev.bat+'%':''));
+    if(R&&R.phase==='work'&&R.lit.has(n-1))btWrite(dev,colorBytes(R.lit.get(n-1).col));
+    else{btWrite(dev,colorBytes(COLORS.Green));setTimeout(()=>{if(!(R&&R.lit.has(n-1)))btWrite(dev,colorBytes(null))},600)}
+    return true;
+  }catch(err){
+    try{device.gatt.disconnect()}catch(e){}
+    blog('ERROR '+err.name+': '+err.message+' (pods connected: '+podCount()+')');
+    if(!quiet){const lim=podCount()>=4&&/Network|connect|GATT/i.test(err.name+err.message);
+      btStatus(lim?`Couldn't connect: ${err.message}. Your phone may have hit its limit of Bluetooth connections (${podCount()} pods are on now). Turn off other Bluetooth devices like earbuds or a watch, or toggle phone Bluetooth off and on, then press Connect all.`:`Couldn't connect: ${err.message}. Make sure the pod is on and the BlazePod app is closed, then try again.`)}
+    return false;
+  }finally{busy.delete(device.id);refreshPods()}
+}
+function flashCard(i){const el=$('pc-'+i);if(el){el.classList.add('tap');setTimeout(()=>el.classList.remove('tap'),400)}}
+$('bt-connect').onclick=()=>btConnect();
+$('bt-anydev').onclick=()=>btConnect(true);
+$('bt-all').onclick=()=>connectAll(false);
+$('bt-alloff').onclick=()=>S.podOrder.forEach((_,i)=>podOff(i));
+$('bt-ident').onclick=()=>{const on=S.podOrder.map((_,i)=>i).filter(i=>podDev(i));if(!on.length)return toast('No pods are connected yet.');
+  on.forEach((i,k)=>setTimeout(()=>{const d=podDev(i);if(d){btWrite(d,colorBytes(COLORS.Cyan));flashCard(i);btStatus(`This is pod ${i+1}`,true);setTimeout(()=>btWrite(d,colorBytes(null)),1100)}if(k===on.length-1)setTimeout(()=>btStatus(''),1300)},k*1400))};
+$('bt-forget').onclick=()=>{for(const d of DEVS.values()){d.userDis=true;try{d.device.gatt.disconnect()}catch(e){}}S.podOrder=[];save();refreshPods();blog('pod list cleared');toast('Pod list cleared. Add your pods again.')};
+function refreshPods(){renderPodsList();renderPodStrip();renderPill();if(cur==='test'&&!R&&!drag)renderPlace()}
+function renderPodsList(askMfr){if($('v-pods').hidden&&!askMfr&&!pendingDev){return}
+  const n=S.podOrder.length,on=podCount();$('pods-sum').textContent=n?`${on} of ${n} connected`:'';
+  let h=S.podOrder.map((id,i)=>{const d=DEVS.get(id),c=!!podDev(i),b=busy.has(id);
+    return `<div class="podcard" id="pc-${i}"><div class="podnum ${b?'busy':c?'on':''}">${i+1}</div>
+      <div class="row" style="justify-content:space-between"><div><b>Pod ${i+1}</b><div class="muted">${b?'Connecting…':c?'Connected'+(d.bat!=null?` · battery ${d.bat}%`:''):'Off'}</div>${c&&d.bat!=null?`<div class="batt"><i style="width:${d.bat}%;${d.bat<20?'background:var(--bad)':''}"></i></div>`:''}</div>
+      ${b?'':c?`<button class="btn small" data-dis="${i}">Turn off</button>`:`<button class="btn small go" data-con="${i}">Connect</button>`}</div>
+      <div class="row" style="grid-column:2;gap:6px">${c?`<button class="btn small" data-test="${i}">Flash</button>`:''}${i>0?`<button class="btn small ghost" data-up="${i}">Move up</button>`:''}${!c&&!b?`<button class="btn small ghost" data-forget="${i}">Remove</button>`:''}</div></div>`}).join('');
+  if(pendingDev||askMfr)h+=`<div class="panel stack"><b>One more step for this pod</b><span class="muted">Chrome couldn't read the pod's broadcast. Reason: ${esc(mfrWhy||'unknown')}. Make sure the pod is on and not connected to another app, then try again. Or paste its manufacturer data from nRF Connect, copied fresh:</span><input type="text" id="mfr-in" placeholder="e.g. 0x5A01DEADBEEF"><button class="btn go small" id="mfr-go">Connect with this</button></div>`;
+  $('bt-list').innerHTML=h||'<div class="panel muted">No pods yet. Switch one on and press + Add a pod. After that, Connect all brings them all back in one go.</div>';
+}
+$('bt-list').onclick=e=>{const t=e.target.dataset;
+  if(t.test!=null){const d=podDev(+t.test);if(d)flashDev(d,COLORS.Green,2)}
+  if(t.dis!=null)podOff(+t.dis);
+  if(t.con!=null)podOn(+t.con);
+  if(t.forget!=null){const i=+t.forget,id=S.podOrder[i];S.podOrder.splice(i,1);save();refreshPods();toast(`Pod ${i+1} removed`,()=>{S.podOrder.splice(i,0,id);save();refreshPods()})}
+  if(t.up!=null){const i=+t.up;[S.podOrder[i-1],S.podOrder[i]]=[S.podOrder[i],S.podOrder[i-1]];save();refreshPods();flashCard(i-1)}
+  if(e.target.id==='mfr-go'&&pendingDev){const b=fromHex($('mfr-in').value);if(b.length<5)return btStatus('That needs at least 5 bytes of hex.');const d=pendingDev;d._once=b;pendingDev=null;renderPodsList();enqueue(()=>btSetup(d))}};
+function renderPods(){btCheck();renderPodsList();renderTune()}
+let tuneT;
+function lightAll(name,ms=1500){const on=S.podOrder.map((_,i)=>podDev(i)).filter(Boolean);if(!on.length){toast('Connect a pod to see the colour on it.');return}
+  clearTimeout(tuneT);on.forEach(d=>btWrite(d,colorBytes(COLORS[name])));tuneT=setTimeout(()=>on.forEach(d=>btWrite(d,colorBytes(null))),ms)}
+const hex2=v=>v.toString(16).padStart(2,'0');
+function renderTune(){const b=$('tune-body');
+  b.innerHTML=`<p class="muted">Light your pods in each colour to check them. If one looks off, drag its red, green and blue sliders; the connected pods show the change as you drag.</p>
+  <div class="field"><div><b>Pod brightness</b><small>Lower saves battery</small></div>${stepper('bright',S.bright??100,10,100,10,'%')}</div>
+  <div class="row"><button class="btn small" id="tune-all">Show all colours</button><button class="btn small ghost" id="tune-reset">Reset to default</button></div>`+
+  Object.keys(LED).map(n=>{const [r,g,bb]=ledRGB(n);return `<div class="tune"><span class="sw" style="background:#${hex2(r)}${hex2(g)}${hex2(bb)}"></span><div class="sl"><b>${n}${S.led?.[n]?' <span class="muted">(adjusted)</span>':''}</b>${['Red','Green','Blue'].map((c,k)=>`<input type="range" min="0" max="255" value="${[r,g,bb][k]}" data-n="${n}" data-c="${k}" aria-label="${n} ${c.toLowerCase()} amount" style="accent-color:${['#ff3b3b','#2ee66b','#2f8bff'][k]}">`).join('')}</div><button class="btn small" data-show="${n}">Show</button></div>`}).join('')}
+$('tune-body').addEventListener('input',e=>{const t=e.target;if(t.type!=='range')return;const n=t.dataset.n;S.led=S.led||{};const v=ledRGB(n).slice();v[+t.dataset.c]=+t.value;S.led[n]=v;save();
+  t.closest('.tune').querySelector('.sw').style.background='#'+v.map(hex2).join('');lightAll(n,2000)});
+$('tune-body').addEventListener('change',e=>{if(e.target.type==='range')renderTune()});
+$('tune-body').addEventListener('click',e=>{const t=e.target;
+  if(t.dataset.show)lightAll(t.dataset.show);
+  if(t.id==='tune-reset'){const old=S.led,ob=S.bright;S.led={};S.bright=100;save();renderTune();toast('Colours reset',()=>{S.led=old;S.bright=ob;save();renderTune()})}
+  if(t.id==='tune-all')Object.keys(LED).forEach((n,k)=>setTimeout(()=>{lightAll(n,1000);btStatus('Showing '+n,true);if(k===7)setTimeout(()=>btStatus(''),1100)},k*1100));
+  const b=t.closest('[data-d]');if(b){const st=b.closest('.step');setBright((S.bright??100)+(+b.dataset.d)*10)}});
+$('tune-body').addEventListener('change',e=>{const st=e.target.closest('.step');if(st&&e.target.tagName==='INPUT'&&e.target.type!=='range')setBright(parseFloat(e.target.value)||100)});
+function setBright(v){S.bright=Math.max(10,Math.min(100,Math.round(v/10)*10));save();renderTune();lightAll('White',1200)}
+const stripSess=()=>cur==='test'?test(S.sel.test):sess(S.sel.session);
+function needSet(){const s=stripSess();if(!s)return[];const m=S.podOrder.length;
+  if(cur==='test'&&s.layout)return placeMap(s).filter(j=>j>=0&&j<m);
+  if(cur==='drill'&&m)return placeMap(drillPT(s)).filter(j=>j>=0&&j<m);
+  return Array.from({length:Math.min(s.pods,m)},(_,i)=>i)}
+const setReady=set=>set.length>0&&set.every(i=>podDev(i));
+function matchSet(set,quiet){if(R)return opQ;const m=S.podOrder.length;
+  for(let i=0;i<m;i++)if(!set.includes(i))podOff(i);for(const i of set)podOn(i);
+  return enqueue(()=>{const n=set.filter(i=>podDev(i)).length;if(!quiet)toast(n===set.length?`✓ ${n} pod${n===1?'':'s'} ready for this training.`:`${n} of ${set.length} pods connected. Check the others are switched on.`)})}
+const canBT=()=>!window.claude&&!!navigator.bluetooth?.getDevices;
+function quickThen(fn){const set=needSet();if(!canBT()||!set.length||setReady(set))return fn();
+  toast(`Quick connecting ${set.length} pod${set.length===1?'':'s'}…`);matchSet(set,true).then(()=>{if(!R)fn()})}
+const podList=set=>set.length<=1?String((set[0]??0)+1):set.length>2&&set.every((v,k)=>!k||v===set[k-1]+1)?`${set[0]+1}–${set[set.length-1]+1}`:set.map(i=>i+1).join(', ');
+function renderPodStrip(){const el=cur==='test'?$('ts-pods'):$('dr-pods');if(!el||el.closest('section').hidden)return;const s=stripSess(),need=s?s.pods:0,m=S.podOrder.length;
+  if(!m){el.innerHTML=`<b>Pods</b><p class="muted">No real pods added yet, so this runs with on-screen pods you tap.</p><button class="btn small" data-go="pods">Add my pods</button>`;return}
+  const on=i=>!!podDev(i),anyBusy=S.podOrder.some(id=>busy.has(id)),set=needSet(),ok=setReady(set),extra=S.podOrder.some((_,i)=>on(i)&&!set.includes(i));
+  el.innerHTML=`<div class="row" style="justify-content:space-between"><b>Pods: this ${cur==='test'?'test':'drill'} uses ${need}</b><span class="muted">tap a number to turn one on or off</span></div>
+   <div class="podrow">${S.podOrder.map((id,i)=>`<button class="pc${busy.has(id)?' busy':''}" data-pod="${i}" aria-pressed="${on(i)}" aria-label="Pod ${i+1} ${on(i)?'on':'off'}"${set.includes(i)?'':' style="opacity:.55"'}>${i+1}</button>`).join('')}</div>
+   ${anyBusy?'<p class="muted">Connecting…</p>':ok?`<p class="okbox">✓ Pod${set.length>1?'s':''} ${podList(set)} on and ready${m<need?`; ${need-m} more on-screen only`:''}.${extra?' Other pods are on too; Quick connect turns them off.':''}</p>${extra?'<button class="btn small" id="t-match">Quick connect (turn off unused)</button>':''}`:
+     `<button class="btn go" id="t-match" style="min-height:56px">⚡ Quick connect</button><p class="note">Turns on pod${set.length>1?'s':''} ${podList(set)}${cur==='test'?' (the ones on your map)':''} and turns the rest off. Start does this for you too.</p>`}`}
+$('dr-pods').onclick=$('ts-pods').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id==='t-match')matchSet(needSet());
+  else if(b.dataset.pod!=null){const i=+b.dataset.pod;podDev(i)?podOff(i):podOn(i)}};
+
+/* ---------- Arena ---------- */
+let podEls=[];
+function renderArena(n,lay){
+  n=n||sess(S.sel.session)?.pods||4;
+  $('grid').className=lay?'grid lay':'grid';
+  if(lay){const xs=lay.map(p=>p[0]),ys=lay.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),sx=v=>x1>x0?12+(v-x0)/(x1-x0)*76:50,sy=v=>y1>y0?14+(v-y0)/(y1-y0)*72:50;
+    $('grid').style.gridTemplateColumns='';$('grid').innerHTML=lay.slice(0,n).map(([x,y],i)=>`<button class="pod" data-i="${i}" aria-label="Spot ${i+1}" style="left:${sx(x)}%;top:${sy(y)}%">${podDev(R&&R.map?R.map[i]:i)?'<i class="bt"></i>':''}<span>${i+1}</span></button>`).join('');podEls=[...$('grid').children];return}
+  const cols=n<=3?n:n===4?2:n<=6?3:4;
+  $('grid').style.gridTemplateColumns=`repeat(${cols},minmax(0,1fr))`;
+  $('grid').innerHTML=Array.from({length:n},(_,i)=>`<button class="pod" data-i="${i}" aria-label="Pod ${i+1}">${podDev(i)?'<i class="bt"></i>':''}<span>${i+1}</span></button>`).join('');
+  podEls=[...$('grid').children];
+}
+function setPod(i,col){const el=podEls[i];if(el){el.classList.toggle('on',!!col);if(col)el.style.setProperty('--c',col)}
+  const d=podDev(R&&R.map?R.map[i]:i);if(d)btWrite(d,colorBytes(col))}
+$('grid').addEventListener('pointerdown',e=>{const p=e.target.closest('.pod');if(!p)return;e.preventDefault();if(R&&(R.phase==='work'||R.phase==='arm'))hit(+p.dataset.i)});
+function banner(big,small){$('banner').innerHTML=big?`<div><b>${esc(big)}</b>${small?`<small>${esc(small)}</small>`:''}</div>`:''}
+
+/* ---------- Sound, voice, screen ---------- */
+let ac=null,wake=null;
+function beep(f=880,d=.08){if(!ac||!S.sound)return;try{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.value=.15;o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+function say(t){if(!S.voice||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=1.1;speechSynthesis.speak(u)}catch(e){}}
+async function keepAwake(on){try{if(on&&navigator.wakeLock)wake=await navigator.wakeLock.request('screen');else if(!on&&wake){await wake.release();wake=null}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(R&&document.visibilityState==='visible')keepAwake(true)});
+
+/* ---------- Engine ---------- */
+let R=null,tickT=null;
+const rnd=n=>Math.floor(Math.random()*n);
+let lastRun=null;
+function start(src,opt={}){
+  src=src||sess(S.sel.session);if(!src)return;if(!opt.testId&&!opt.map&&S.podOrder.length&&src.id&&sess(src.id))opt={...opt,map:placeMap(drillPT(src))};const s=normal(src);lastRun={src,opt};
+  try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume?.()}catch(e){}
+  $('v-run').hidden=false;$('tabbar').hidden=true;$('top').hidden=true;document.querySelector('main').hidden=true;
+  try{history.pushState({v:'run'},'')}catch(e){}
+  keepAwake(true);
+  R=null;renderArena(s.pods,s.layout);
+  const np=s.mode==='multi'?Math.min(4,Math.max(2,s.players||2)):0;
+  const onHit=!!opt.onHit&&s.mode==='steps';const ready=onHit?0:Math.max(0,s.ready??3);
+  R={s,round:1,phase:'ready',end:performance.now()+ready*1000,hits:0,miss:0,err:0,rts:[],rh:Array(s.rounds).fill(0),seq:-1,last:-1,lit:new Map(),tm:{},ptm:{},fx:[],roundHits:0,lastSec:null,
+     ph:Array.from({length:np},()=>({hits:0,miss:0,rts:[]})),memLen:Math.max(2,s.memStart||3),mem:null,client:opt.client!==undefined?opt.client:S.sel.client,onHit,times:[],splits:[],testId:opt.testId,variant:opt.variant||'',map:opt.map||null};
+  for(let i=0;i<s.pods;i++)setPod(i,null);
+  if(s.mode==='steps'){if(s.random>0||!s.steps?.length){const n=s.random||10,st=[];for(let k=0;k<n;k++){let p;do{p=rnd(s.pods)}while(s.pods>1&&p===st[k-1]?.p);st.push({p,c:null})}R.steps=st}else R.steps=s.steps.filter(x=>x.p<s.pods)}
+  $('run-name').textContent=s.name;$('run-who').textContent=client(R.client)?.name||'No client';
+  $('st-hits-l').textContent=s.mode==='memory'?'Patterns':s.mode==='steps'?'Step':s.mode==='beep'?'Shuttles':'Hits';
+  $('st-avg').parentElement.querySelector('small').textContent=s.mode==='steps'?'Last split':'Avg ms';
+  R.tcol=null;showTarget(null);
+  if(s.mode==='gonogo')showTarget(s.colors.length>1?s.colors.join(' / '):s.colors[0],s.dcolors.filter(c=>!s.colors.includes(c)));
+  if(s.mode==='gonogo'&&s.colors.length>1)$('target').querySelector('i').style.background=`linear-gradient(90deg,${s.colors.map(c=>COLORS[c]).join(',')})`;
+  if(s.mode==='find'&&s.colors.length===1)showTarget(s.colors[0]);
+  if(onHit){R.phase='arm';R.end=Infinity;lightStep();banner('Hit to start',spotName(R.steps[0].p));say('Hit the first pod to start')}else say(ready?'Get ready':'Go');
+  stats();tickT=setInterval(tick,100);tick();
+}
+function light(i,col,t,p){R.lit.set(i,{t,p,col,at:performance.now()});setPod(i,col)}
+function unlight(i){R.lit.delete(i);clearTimeout(R.tm[i]);setPod(i,null)}
+function clearLights(){
+  clearTimeout(R.lt);for(const k in R.tm)clearTimeout(R.tm[k]);for(const k in R.ptm)clearTimeout(R.ptm[k]);R.fx.forEach(clearTimeout);
+  R.tm={};R.ptm={};R.fx=[];R.lit.clear();R.mem=null;for(let i=0;i<R.s.pods;i++)setPod(i,null)}
+function later(fn,ms){const t=setTimeout(fn,ms);R.fx.push(t);return t}
+const working=()=>R&&R.phase==='work'&&performance.now()<R.end;
+function tick(){
+  const now=performance.now(),left=(R.end-now)/1000,s=R.s,sec=Math.ceil(left);
+  const up=(s.mode==='steps'||s.mode==='beep')&&(R.phase==='work'||R.phase==='arm');
+  $('st-time').textContent=!up?fmt(left):R.phase==='arm'?'0.00':s.mode==='steps'?((now-R.t0)/1000).toFixed(2):fmt((now-R.t0)/1000);
+  $('st-round').textContent=s.mode==='beep'&&R.lv?`${R.lv}.${R.sh+1}`:`${R.round}/${s.rounds}`;
+  $('st-round').previousElementSibling.textContent=s.mode==='beep'?'Level':'Round';
+  $('st-phase').textContent=R.phase==='arm'?'Hit to start':R.phase==='work'?'Go!':R.phase==='rest'?'Rest':'Get ready';
+  $('st-phase').style.color=R.phase==='work'?'var(--act)':R.phase==='rest'?'#26e0ff':'#ffd23a';
+  if(R.phase==='ready')banner(sec>0?sec:'Go','Get ready');
+  else if(R.phase==='rest')banner(fmt(left),`Rest · round ${R.round+1} of ${s.rounds} next`);
+  if(R.phase!=='work'&&sec!==R.lastSec&&sec>0&&sec<=3){R.lastSec=sec;beep(660,.08)}
+  if(R.phase==='rest'&&sec===10&&R.said!==R.round){R.said=R.round;say('Ten seconds')}
+  if(left>0)return;
+  if(R.phase==='ready'||R.phase==='rest'){if(R.phase==='rest')R.round++;R.roundHits=0;R.lastSec=null;banner('');
+    if(s.mode==='steps'){R.si=0;R.splits=[];if(R.onHit){R.phase='arm';R.end=Infinity;lightStep();banner('Hit to start',spotName(R.steps[0].p));return}R.phase='work';R.end=Infinity;R.t0=R.prevT=now;beep(1200,.25);say('Go');lightStep();return}
+    if(s.mode==='beep'){R.phase='work';R.end=Infinity;beep(1200,.25);say('Level '+(s.startLevel||1));beepStart();return}
+    R.phase='work';R.end=now+s.work*1000;beep(1200,.25);
+    say(s.rounds>1?(R.round===s.rounds?'Last round. Go':`Round ${R.round}. Go`):'Go');
+    if(s.mode==='multi')R.ph.forEach((_,p)=>lightPlayer(p));else if(s.mode==='memory')later(showPattern,600);else next()}
+  else if(R.phase==='work'){clearLights();beep(440,.4);if(R.round>=s.rounds)finish(true);else{R.phase='rest';R.lastSec=null;R.end=now+s.rest*1000;say('Rest')}}
+}
+function counted(rt){R.hits++;R.roundHits++;R.rh[R.round-1]++;if(rt!=null)R.rts.push(rt);
+  if(R.s.endHits>0&&R.roundHits>=R.s.endHits){R.end=performance.now();clearLights();return true}return false}
+const delay=s=>s.dmin+Math.random()*Math.max(0,s.dmax-s.dmin);
+function next(){clearTimeout(R.lt);if(!working())return;R.lt=setTimeout(fire,delay(R.s))}
+function pickCol(i){const s=R.s,c=s.colors.length?s.colors:[s.color];if(c.length===1||s.cmode==='one')return c[0];
+  if(s.cmode==='cycle')return c[(R.ci=(R.ci??-1)+1)%c.length];
+  if(s.cmode==='pod')return c[i%c.length];
+  if(s.cmode==='round')return c[(R.round-1)%c.length];
+  let x;do{x=c[rnd(c.length)]}while(x===R.lastCol&&c.length>1);return R.lastCol=x}
+function showTarget(name,avoid){const el=$('target');if(!name){el.hidden=true;return}el.hidden=false;
+  el.innerHTML=`<span>Hit</span><i style="background:${COLORS[name]}"></i><b>${name}</b>${avoid?`<span style="margin-left:10px">Avoid</span>${avoid.map(a=>`<i style="background:${COLORS[a]}"></i>`).join('')}`:''}`}
+function fire(){
+  if(!working())return;const s=R.s,n=s.pods;R.litAt=performance.now();beep();
+  if(s.mode==='clearall'){for(let i=0;i<n;i++)light(i,COLORS[pickCol(i)],'go')}
+  else if(s.mode==='find'){
+    const k=Math.min(Math.max(2,s.lit||3),n),pick=[...Array(n).keys()].sort(()=>Math.random()-.5).slice(0,k);
+    const tc=pickCol(pick[0]),decoys=Object.keys(COLORS).filter(c=>c!==tc&&c!=='White').sort(()=>Math.random()-.5);
+    if(s.colors.length>1&&tc!==R.tcol){R.tcol=tc;showTarget(tc);say(tc)}
+    pick.forEach((i,j)=>j===0?light(i,COLORS[tc],'go'):light(i,COLORS[decoys[(j-1)%decoys.length]],'no'))}
+  else{let i;
+    if(s.mode==='sequence')i=R.seq=(R.seq+1)%n;
+    else if(s.mode==='home')i=(R.last===0||n<2)?(n<2?0:1+rnd(n-1)):0;
+    else{do{i=rnd(n)}while(n>1&&i===R.last)}
+    R.last=i;const target=!(s.mode==='gonogo'&&Math.random()*100<s.dpct);
+    if(target)light(i,COLORS[pickCol(i)],'go');else{const dc=s.dcolors.filter(c=>!s.colors.includes(c));light(i,COLORS[dc.length?dc[rnd(dc.length)]:(s.colors.includes('Red')?'Blue':'Red')],'no');if(!(s.timeout>0))R.tm[-1]=setTimeout(()=>{if(!working())return;for(const [j] of [...R.lit])unlight(j);next()},1500)}}
+  if(s.timeout>0)R.tm[-1]=setTimeout(()=>{if(!working())return;
+    let anyGo=false;for(const [i,e] of [...R.lit]){if(e.t==='go')anyGo=true;unlight(i)}
+    if(anyGo)R.miss++;stats();next()},s.timeout);
+}
+function lightPlayer(p){
+  clearTimeout(R.ptm[p]);if(!working())return;const s=R.s;
+  R.ptm[p]=setTimeout(()=>{if(!working())return;
+    const free=[...Array(s.pods).keys()].filter(i=>!R.lit.has(i));
+    if(!free.length){R.ptm[p]=setTimeout(()=>lightPlayer(p),150);return}
+    const i=free[rnd(free.length)];beep(700+p*150,.08);light(i,COLORS[pcol(s,p)],'p',p);
+    if(s.timeout>0)R.tm[i]=setTimeout(()=>{if(!working()||R.lit.get(i)?.p!==p)return;unlight(i);R.ph[p].miss++;R.miss++;stats();lightPlayer(p)},s.timeout)},delay(s));
+}
+function showPattern(){
+  if(!working())return;const s=R.s,n=s.pods,len=R.memLen,pat=[];
+  for(let k=0;k<len;k++){let i;do{i=rnd(n)}while(n>1&&i===pat[k-1]);pat.push(i)}
+  R.mem={pat,pos:0,show:true};stats();const gap=Math.max(350,s.dmin||600);
+  banner('Watch',`Pattern of ${len}`);
+  pat.forEach((i,k)=>{later(()=>{if(working())setPod(i,COLORS[pickCol(i)])},k*gap);later(()=>setPod(i,null),k*gap+gap*.6)});
+  later(()=>{if(!R||!R.mem)return;R.mem.show=false;R.mem.at=performance.now();banner('');beep(1000,.15);stats()},len*gap);
+}
+function memTap(i){
+  const m=R.mem;if(!m||m.show)return;const s=R.s;
+  if(m.pat[m.pos]===i){setPod(i,COLORS.White);later(()=>{if(R&&R.mem===m)setPod(i,null)},180);m.pos++;
+    if(m.pos===m.pat.length){R.mem=null;beep(1400,.15);const ended=counted(performance.now()-m.at);
+      if(!ended){R.memLen=Math.min(12,R.memLen+1);later(()=>{for(let k=0;k<s.pods;k++)setPod(k,COLORS.Green)},200);later(()=>{for(let k=0;k<s.pods;k++)setPod(k,null)},700);later(showPattern,1300)}}}
+  else{R.err++;R.mem=null;beep(200,.3);if(s.memFail==='short')R.memLen=Math.max(2,R.memLen-1);setPod(i,COLORS.Red);for(let k=0;k<s.pods;k++)setPod(k,COLORS.Red);later(()=>{for(let k=0;k<s.pods;k++)setPod(k,null)},600);later(showPattern,1400)}
+}
+const spotName=i=>R&&R.map&&R.map[i]>=0?`Spot ${i+1} · your pod ${R.map[i]+1}`:`Pod ${i+1}`;
+function lightStep(){const st=R.steps[R.si||0];light(st.p,COLORS[st.c||pickCol(st.p)],'go');beep()}
+function stepHit(i,now){const e=R.lit.get(i);if(!e)return;unlight(i);
+  if(R.phase==='arm'){R.phase='work';R.t0=R.prevT=now;R.si=1;R.splits=[];banner('');say('Go');R.hits++;R.rh[R.round-1]++}
+  else{const sp=now-R.prevT;R.splits.push(sp);R.prevT=now;R.si++;R.hits++;R.rh[R.round-1]++;R.rts.push(sp)}
+  if(R.si>=R.steps.length){const t=now-R.t0;R.times.push(t);R.allSplits=R.allSplits||[];R.allSplits.push(R.splits.slice());clearLights();beep(1400,.3);
+    $('st-time').textContent=(t/1000).toFixed(2);say((t/1000).toFixed(2)+' seconds');
+    if(R.round>=R.s.rounds)return later(()=>finish(true),900);
+    R.phase='rest';R.lastSec=null;R.end=now+R.s.rest*1000;return}
+  lightStep()}
+const SPL=[7,8,8,9,9,10,10,11,11,11,12,12,13,13,13,14,14,15,15,16,16],kmh=l=>8+.5*l;
+function beepStart(){const s=R.s;R.lv=Math.max(1,Math.min(21,s.startLevel||1));R.sh=0;R.miss2=0;R.bp=1;R.t0=performance.now();R.done=null;beepShuttle()}
+function beepShuttle(){if(!R||R.phase!=='work')return;const s=R.s,d=(s.dist||20)/(kmh(R.lv)/3.6)*1000,i=R.bp;R.bp=s.pods>1?1-R.bp:0;
+  light(i,COLORS[pickCol(i)],'go');beep(1000,.12);R.shHit=false;
+  R.tm.b=setTimeout(()=>{if(!R||R.phase!=='work')return;
+    if(!R.shHit){unlight(i);R.miss++;R.miss2++;beep(200,.3);stats();if(R.miss2>=(s.strike||2)){say('Test over');return finish(true)}}
+    R.sh++;if(R.sh>=SPL[R.lv-1]){R.lv++;R.sh=0;if(R.lv>21)return finish(true);beep(1200,.1);later(()=>beep(1200,.1),180);later(()=>beep(1200,.1),360);say('Level '+R.lv)}
+    beepShuttle()},d)}
+function hit(i,podMs){
+  if(!R||i<0||i>=R.s.pods)return;const now=performance.now(),s=R.s;
+  const lt=R.lastTap;if(lt&&lt.i===i&&now-lt.t<(s.mode==='memory'?400:120))return;R.lastTap={i,t:now};
+  if(s.mode==='steps'){if(R.phase==='work'||R.phase==='arm'){stepHit(i,now);stats()}return}
+  if(R.phase!=='work')return;
+  if(s.mode==='beep'){const e=R.lit.get(i);if(!e)return;unlight(i);R.shHit=true;R.miss2=0;R.done=[R.lv,R.sh+1];counted(podMs>0&&podMs<60000?podMs:now-e.at);stats();return}
+  if(s.mode==='memory'){memTap(i);return stats()}
+  const e=R.lit.get(i);if(!e)return;
+  const rt=podMs>0&&podMs<60000?podMs:now-e.at;
+  if(e.t==='p'){unlight(i);const pl=R.ph[e.p];pl.hits++;pl.rts.push(rt);if(!counted(rt))lightPlayer(e.p)}
+  else if(s.mode==='clearall'){unlight(i);if(!R.lit.size){clearTimeout(R.tm[-1]);if(!counted(now-R.litAt))next()}}
+  else if(e.t==='go'){clearTimeout(R.tm[-1]);for(const k of [...R.lit.keys()])unlight(k);if(!counted(rt))next()}
+  else{R.err++;beep(200,.2);unlight(i);if(s.mode!=='find'){clearTimeout(R.tm[-1]);next()}}
+  stats();
+}
+const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+function stats(){const r=R.rts,s=R.s;
+  if(s.mode==='steps'){$('st-hits').textContent=`${Math.min(R.si||0,R.steps.length)}/${R.steps.length}`;$('st-avg').textContent=r.length?(r[r.length-1]/1000).toFixed(2):'–';$('st-best').textContent=R.times.length?(Math.min(...R.times)/1000).toFixed(2):'–';$('st-best').previousElementSibling.textContent='Best time';$('st-miss').textContent=`${R.round}/${s.rounds}`;$('st-miss').previousElementSibling.textContent='Run';$('st-players').innerHTML='';return}
+  $('st-best').previousElementSibling.textContent='Best ms';$('st-miss').previousElementSibling.textContent='Miss / wrong';
+  $('st-hits').textContent=R.hits;$('st-avg').textContent=r.length?ms(avg(r)):'–';$('st-best').textContent=r.length?ms(Math.min(...r)):'–';$('st-miss').textContent=`${R.miss}/${R.err}`;
+  $('st-players').innerHTML=R.ph.map((p,k)=>`<div><b><span class="dot" style="background:${COLORS[pcol(s,k)]}"></span>${pcol(s,k)}</b><span>${p.hits} hits · ${p.rts.length?ms(avg(p.rts))+' ms':'–'}</span></div>`).join('')+(s.mode==='memory'?`<div><b>Pattern length</b><span>${R.memLen}</span></div><div><b>${!R.mem?'Next pattern coming':R.mem.show?'Watch the pods…':'Your turn'}</b><span>${R.mem&&!R.mem.show?`${R.mem.pos} of ${R.mem.pat.length} tapped`:''}</span></div>`:'')+(s.mode==='beep'&&R.lv?`<div><b>Level ${R.lv}, shuttle ${R.sh+1} of ${SPL[R.lv-1]}</b><span>${kmh(R.lv).toFixed(1)} km/h</span></div>`:'')}
+const better=(kind,a,b)=>kind==='time'?a<b:a>b;
+function scoreText(h){return h.kind==='time'?(h.score/1000).toFixed(2)+' s':h.kind==='level'?h.result:h.hits+' hits'}
+function finish(done){
+  clearInterval(tickT);clearLights();keepAwake(false);const r=R.rts,s=R.s;
+  const kind=s.mode==='steps'?'time':s.mode==='beep'?'level':'hits';
+  const rec={client:R.client,session:s.name,date:today(),kind,hits:R.hits,miss:R.miss,err:R.err,avg:kind==='hits'&&r.length?Math.round(avg(r)):null,best:kind==='hits'&&r.length?Math.round(Math.min(...r)):null,rounds:R.rh.slice(0,R.round)};
+  if(R.testId){rec.test=R.testId;if(R.variant)rec.variant=R.variant}
+  let bi=-1;
+  if(kind==='time'&&R.times.length){bi=R.times.indexOf(Math.min(...R.times));rec.score=Math.round(R.times[bi]);rec.splits=R.allSplits[bi].map(Math.round);rec.result=(rec.score/1000).toFixed(2)+' s'}
+  if(kind==='level'&&R.done){rec.score=R.done[0]*100+R.done[1];rec.result=`Level ${R.done[0]}.${R.done[1]}`;rec.dist=R.hits*(s.dist||20);rec.vo2=Math.round((5.857*kmh(R.done[0])-19.458)*10)/10}
+  const has=kind==='hits'?R.hits>0:rec.score!=null;
+  const c=client(R.client),prev=c?S.history.filter(h=>h.client===c.id&&h.session===s.name&&(h.kind||'hits')===kind):[];
+  const saveIt=c&&has;if(saveIt){S.history.push(rec);save()}
+  let big,unit,badges=[],facts=[],extra='';
+  if(kind==='time'){big=has?(rec.score/1000).toFixed(2):'–';unit=has?'seconds':'not finished';
+    if(has&&prev.length&&prev.every(h=>h.score==null||rec.score<h.score))badges.push('New personal best');
+    const last=prev.filter(h=>h.score!=null).slice(-1)[0];
+    facts=[['Steps',R.steps.length],['Runs done',`${R.times.length} of ${s.rounds}`],['Vs last time',has&&last?((rec.score-last.score)/1000>0?'+':'')+((rec.score-last.score)/1000).toFixed(2)+' s':'–']];
+    if(has){const sp=rec.splits,mx=Math.max(...sp),st=R.steps,off=st.length-sp.length,worst=sp.length>1?sp.indexOf(mx):-1;
+      extra=`<div class="panel stack"><h3>Time for each step</h3><div class="bars">${sp.map((v,k)=>`<span class="muted">${k+off-1<0?'Start':'Pod '+(st[k+off-1].p+1)} → ${st[k+off].p+1}</span><div class="bar" style="width:${v/mx*100}%;${k===worst?'background:var(--bad)':''}"></div><span class="num">${(v/1000).toFixed(2)}</span>`).join('')}</div><p class="note">The red bar is the slowest leg: the one to work on.</p></div>`;
+      if(R.times.length>1)extra+=`<div class="panel"><b>All runs</b><p class="muted">${R.times.map((t,k)=>`Run ${k+1}: ${(t/1000).toFixed(2)} s${k===bi?' (best)':''}`).join(' · ')}</p></div>`}}
+  else if(kind==='level'){big=has?`${R.done[0]}.${R.done[1]}`:'–';unit='level reached';
+    if(has&&prev.length&&prev.every(h=>h.score==null||rec.score>h.score))badges.push('New personal best');
+    facts=[['Shuttles',rec.hits],['Distance',(rec.dist||0)+' m'],['VO2 max, about',has?rec.vo2:'–']];}
+  else{big=rec.hits;unit=s.mode==='memory'?'patterns':'hits';
+    if(prev.length&&rec.avg!=null&&prev.every(h=>h.avg==null||rec.avg<h.avg))badges.push('New best average');
+    if(prev.length&&prev.every(h=>rec.hits>h.hits))badges.push(`Most ${unit} yet`);
+    facts=[['Average',ms(rec.avg)+' ms'],['Best',ms(rec.best)+' ms'],['Missed / wrong',`${rec.miss} / ${rec.err}`]];
+    if(R.ph.length){const order=R.ph.map((p,k)=>({k,...p,a:avg(p.rts)??1e9})).sort((a,b)=>b.hits-a.hits||a.a-b.a);
+      const tie=order.length>1&&order[0].hits===order[1].hits&&order[0].a===order[1].a;
+      extra=`<div class="panel stack"><h3>${tie?'It’s a tie!':`${pcol(s,order[0].k)} wins`}</h3><div class="players">${order.map(p=>`<div><b><span class="dot" style="background:${COLORS[pcol(s,p.k)]}"></span>${pcol(s,p.k)}</b><span>${p.hits} hits${p.rts.length?' · '+ms(p.a)+' ms avg':''}</span></div>`).join('')}</div></div>`}
+    if(s.mode==='memory')extra=`<div class="panel"><b>Longest pattern reached: ${R.memLen}</b></div>`;
+    const mx=Math.max(1,...rec.rounds);
+    if(rec.rounds.length>1)extra+=`<div class="panel stack"><h3>${unit[0].toUpperCase()+unit.slice(1)} per round</h3><div class="bars">${rec.rounds.map((h,k)=>`<span class="muted">Round ${k+1}</span><div class="bar" style="width:${h/mx*100}%"></div><span class="num">${h}</span>`).join('')}</div></div>`}
+  $('res-main').innerHTML=`<div class="hero" style="--m:${MCOL[s.mode]}"><span class="muted">${esc(s.name)}${c?' · '+esc(c.name):''}</span><h2>${done?'Nice work!':'Stopped early'}</h2>
+    <div><div class="big">${big}</div><b>${unit}</b></div>${badges.length?`<div class="row">${badges.map(b=>`<span class="badge">${b}</span>`).join('')}</div>`:''}</div>
+    <div class="facts" style="grid-template-columns:repeat(3,minmax(0,1fr))">${facts.map(([a,b])=>`<div class="fact"><small>${a}</small><b>${b}</b></div>`).join('')}</div>`;
+  $('res-side').innerHTML=`${extra}
+    <p class="note">${saveIt?'Saved to '+esc(c.name)+"'s results.":c?'Nothing saved (no result).':'No client picked, so this wasn\'t saved.'}</p>
+    <button class="btn go huge" id="again">Go again</button><div class="row"><button class="btn" data-go="${R.testId?'test':'drill'}">Back to ${R.testId?'test':'drill'}</button>${c?`<button class="btn ghost" id="see-client">See ${esc(c.name)}'s progress</button>`:''}</div>`;
+  R=null;$('v-run').hidden=true;$('tabbar').hidden=false;$('top').hidden=false;document.querySelector('main').hidden=false;
+  say(done?'Done. Nice work':'');show('result',false);try{history.replaceState({v:'result'},'')}catch(e){}
+}
+let stopT;$('stop').onclick=()=>{if(!R)return;const b=$('stop');if(b.dataset.arm){clearTimeout(stopT);delete b.dataset.arm;b.textContent='Stop';finish(false)}else{b.dataset.arm=1;b.textContent='Tap again to stop';stopT=setTimeout(()=>{delete b.dataset.arm;b.textContent='Stop'},2500)}};
+$('go').onclick=()=>quickThen(()=>start());
+$('res-side').onclick=e=>{if(e.target.id==='again'&&lastRun)start(lastRun.src,lastRun.opt);if(e.target.id==='see-client'){S.sel.view=S.sel.client;save();show('clients')}};
+
+/* ---------- Drills library ---------- */
+function mini(s,big){const n=Math.min(s.pods,big?12:6),cs=s.colors||[s.color],many=cs.length>1&&s.cmode!=='one',col=j=>COLORS[cs[many?j%cs.length:0]],c=col(0),d=COLORS[(s.dcolors||[s.dcolor])[0]]||COLORS.Red,L={};
+  const set=(i,col,cls,t)=>{if(i<n)L[i]={col,cls,t}};
+  switch(s.mode){
+    case'random':set(Math.min(2,n-1),c);if(many)set(0,col(1),'dim');break;
+    case'sequence':set(0,c,'',1);set(1,col(1),'dim',2);break;
+    case'home':set(0,c,'','H');set(n-1,c,'dim');break;
+    case'clearall':for(let i=0;i<n;i++)set(i,col(i));break;
+    case'gonogo':set(0,c);set(Math.min(2,n-1),d);break;
+    case'find':set(0,c);set(1,COLORS.Orange);set(3,COLORS.Blue);break;
+    case'memory':set(2,c,'',1);set(0,col(1),'',2);set(1,col(2),'',3);break;
+    case'steps':(s.steps||[]).slice(0,4).forEach((x,k)=>{if(!L[x.p])set(x.p,COLORS[x.c||cs[0]],'',k+1)});if(s.random)set(0,c),set(2,col(1),'dim');break;
+    case'beep':set(0,c,'dim');set(Math.min(1,n-1),c);break;
+    case'multi':for(let p=0;p<(s.players||2);p++)set(p*2%n,COLORS[pcol(s,p)]);break}
+  return `<div class="mini${big?' big':''}">${Array.from({length:n},(_,i)=>{const x=L[i];return `<i class="${x?'on '+(x.cls||''):''}"${x?` style="--c:${x.col}"`:''}>${x&&x.t!=null?x.t:''}</i>`}).join('')}</div>`}
+const total=s=>(s.ready??3)+s.rounds*s.work+(s.rounds-1)*s.rest;
+let cat='All';
+function renderHome(){
+  const cats=['All',...new Set(Object.values(CAT))].filter(c=>c==='All'||S.sessions.some(s=>CAT[s.mode]===c));
+  if(!cats.includes(cat))cat='All';
+  $('cats').innerHTML=cats.map(c=>`<button class="chip" data-cat="${c}" aria-pressed="${c===cat}">${c}</button>`).join('');
+  const list=S.sessions.filter(s=>cat==='All'||CAT[s.mode]===cat);
+  $('d-grid').innerHTML=list.map(s=>`<button class="tcard dcard" data-id="${esc(s.id)}" style="--m:${MCOL[s.mode]}">${cardArt(s)}<span class="tx"><span class="tag">${CAT[s.mode]}</span><h3>${esc(s.name)}</h3><span class="kind">${MODES[s.mode]} · ${s.mode==='steps'||s.mode==='beep'?s.pods+' pods':`${s.pods} pods · ${s.rounds} × ${s.work} s`}</span></span></button>`).join('')||'<p class="muted">No drills here yet.</p>';
+}
+$('cats').onclick=e=>{const b=e.target.closest('[data-cat]');if(b){cat=b.dataset.cat;renderHome()}};
+$('d-grid').onclick=e=>{const b=e.target.closest('[data-id]');if(b){S.sel.session=b.dataset.id;save();show('drill')}};
+$('d-new').onclick=()=>{const s=heal({id:uid(),name:'New drill',mode:'random',...DEF});S.sessions.push(s);S.sel.session=s.id;save();show('edit')};
+
+/* ---------- Drill setup ---------- */
+function lightText(s){return s.mode==='memory'?'shows pattern':s.timeout>0?secs(s.timeout):'until hit'}
+function renderDrill(){
+  const s=sess(S.sel.session);if(!s)return show('home');
+  $('dr-hero').style.setProperty('--m',MCOL[s.mode]);
+  $('dr-hero').innerHTML=`<div class="dart">${drillArt(s)}</div><p class="muted taphint">Tap a pod in the picture to light up that real pod.</p><span class="muted">${MODES[s.mode]}</span><h2>${esc(s.name)}</h2><div class="how"><h4>How to play</h4><ol>${howTo(s).map(x=>`<li>${esc(x)}</li>`).join('')}</ol></div><div class="row muted" style="gap:6px">Colours: ${(s.mode==='multi'?s.pcolors.slice(0,s.players||2):s.colors).map(c=>`<span class="dot" style="background:${COLORS[c]};margin:0" title="${c}"></span>`).join('')}${s.mode!=='multi'&&s.colors.length>1?' · '+CMODES[s.cmode==='one'?'random':s.cmode].toLowerCase():''}${s.mode==='gonogo'?` · avoid ${s.dcolors.filter(c=>!s.colors.includes(c)).map(c=>`<span class="dot" style="background:${COLORS[c]};margin:0" title="${c}"></span>`).join('')}`:''}</div>`;
+  const f=[['Pods',s.pods],['Rounds',`${s.rounds} × ${s.work} s`],['Rest',s.rest+' s'],[s.mode==='clearall'?'Time to clear':'Light stays on',lightText(s)],['Gap between lights',s.dmax?(s.dmin===s.dmax?secs(s.dmin):`${+(s.dmin/1000).toFixed(1)}–${secs(s.dmax)}`):'none'],['Total time',fmt(total(s))]];
+  if(s.mode==='multi')f[3]=['Players',s.players];
+  if(s.mode==='steps')f.splice(0,6,['Pods',s.pods],['Steps',s.random>0?s.random+' random':(s.steps||[]).length],['Runs',s.rounds],['Rest',s.rest+' s'],['Countdown',(s.ready??3)+' s'],['Score','total time']);
+  if(s.mode==='beep')f.splice(0,6,['Pods',s.pods],['Distance',(s.dist||20)+' m'],['Start level',s.startLevel||1],['Ends after',(s.strike||2)+' misses'],['Levels','21'],['Score','level']);
+  if(s.endHits>0)f[5]=['Round ends at',s.endHits+' hits'];
+  $('dr-facts').innerHTML=f.map(([a,b])=>`<div class="fact"><small>${a}</small><b>${b}</b></div>`).join('');
+  $('run-client').innerHTML='<option value="">No client (don\'t save)</option>'+S.clients.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+  $('run-client').value=client(S.sel.client)?S.sel.client:'';
+  $('t-sound').setAttribute('aria-pressed',!!S.sound);$('t-voice').setAttribute('aria-pressed',!!S.voice);
+  $('go-hit').hidden=s.mode!=='steps';
+  renderPodStrip();renderPlace();
+}
+$('go-hit').onclick=()=>quickThen(()=>start(null,{onHit:true}));
+$('run-client').onchange=e=>{S.sel.client=e.target.value;save()};
+$('t-sound').onclick=()=>{S.sound=!S.sound;save();renderDrill()};
+$('t-voice').onclick=()=>{S.voice=!S.voice;save();renderDrill();if(S.voice)say('Voice coach on')};
+$('v-drill').addEventListener('click',e=>{const a=e.target.dataset.act;if(!a)return;const s=sess(S.sel.session);
+  if(a==='edit')show('edit');
+  if(a==='dup'){const c={...s,id:uid(),name:s.name+' copy'};S.sessions.push(c);S.sel.session=c.id;save();show('edit');toast('Copy made. Change what you like.')}
+  if(a==='del'){const idx=S.sessions.indexOf(s);S.sessions.splice(idx,1);save();show('home');toast(`Deleted "${s.name}"`,()=>{S.sessions.splice(idx,0,s);save();renderHome()})}});
+
+/* ---------- Drill editor ---------- */
+function stepper(k,val,min,max,st,unit='',scale=1){const dec=String(st).split('.')[1]?.length||0;
+  return `<div class="step" data-k="${k}" data-min="${min}" data-max="${max}" data-st="${st}" data-scale="${scale}"><button type="button" data-d="-1" aria-label="Less">−</button><input inputmode="decimal" aria-label="${k}" value="${(val/scale).toFixed(dec)}">${unit?`<span>${unit}</span>`:''}<button type="button" data-d="1" aria-label="More">+</button></div>`}
+const field=(label,hint,ctl)=>`<div class="field"><div><b>${label}</b>${hint?`<small>${hint}</small>`:''}</div>${ctl}</div>`;
+const seg=(k,opts,curv)=>`<div class="seg">${opts.map(([v,l])=>`<button type="button" data-set="${k}" data-v="${v}" aria-pressed="${String(curv)===String(v)}">${l}</button>`).join('')}</div>`;
+const swatch=(k,curv,skip)=>`<div class="swatch">${Object.keys(COLORS).filter(c=>c!==skip).map(c=>`<button type="button" data-set="${k}" data-v="${c}" aria-pressed="${c===curv}" aria-label="${c}" style="--c:${COLORS[c]}"></button>`).join('')}</div>`;
+const mswatch=(k,sel,skip=[],p)=>`<div class="swatch">${Object.keys(COLORS).filter(c=>!skip.includes(c)).map(c=>`<button type="button" data-set="${k}" data-v="${c}"${p!=null?` data-p="${p}"`:''} aria-pressed="${sel.includes(c)}" aria-label="${c}" title="${c}" style="--c:${COLORS[c]}"></button>`).join('')}</div>`;
+function renderEdit(){
+  const s=heal(sess(S.sel.session));if(!s)return show('home');const m=s.mode;
+  if(m==='steps'||m==='beep')return renderEdit2(s);
+  if(m==='memory')return renderMem(s);
+  let h=`<label class="lab" for="ed-name">Drill name<input type="text" id="ed-name" value="${esc(s.name)}"></label>
+  <div class="sec"><h3>Drill type</h3><div class="modes">${Object.keys(MODES).map(k=>`<button type="button" class="mode" data-set="mode" data-v="${k}" aria-pressed="${k===m}" style="--m:${MCOL[k]}"><span class="mini">${'<i class="on" style="--c:'+MCOL[k]+'"></i>'}</span><b>${MODES[k]}</b></button>`).join('')}</div><p class="muted" style="margin-top:6px">${HELP[m]}</p></div>
+  <div class="panel sec"><h3>Lights</h3>`;
+  if(m!=='memory'){
+    h+=field(m==='clearall'?'Time to clear all pods':'How long a light stays on',m==='clearall'?'':'Before it moves to another pod',seg('tmode',[['hit','Until it’s hit'],['time','Set a time']],s.timeout>0?'time':'hit'));
+    if(s.timeout>0)h+=field('Light stays on for','If not hit in time it counts as a miss and moves on',stepper('timeout',s.timeout,.25,15,.25,'s',1000));
+    h+=field('Gap before the next light','Shortest',stepper('dmin',s.dmin,0,10,.1,'s',1000))+field('','Longest (the gap is random between the two)',stepper('dmax',s.dmax,0,10,.1,'s',1000));
+  }else{
+    h+=field('Speed of the pattern','Time each pod stays lit while showing',stepper('dmin',s.dmin,.3,3,.1,'s',1000));
+    h+=field('Starting pattern length','',stepper('memStart',s.memStart||3,2,10,1));
+  }
+  h+=`</div><div class="panel sec"><h3>Colours</h3>`;
+  if(m==='multi'){h+=field('Players','',stepper('players',s.players||2,2,4,1));
+    for(let p=0;p<(s.players||2);p++)h+=`<div class="field" style="display:grid;gap:8px"><div><b>Player ${p+1}</b></div>${mswatch('pcol',[pcol(s,p)],[],p)}</div>`}
+  else{
+    h+=`<div class="field" style="display:grid;gap:10px"><div><b>${m==='gonogo'?'Colours to hit':m==='find'?'Target colours':'Light colours'}</b><small>Tap to pick one or more</small></div>${mswatch('colors',s.colors)}<div class="row" style="gap:6px">${Object.keys(PRESETS).map(k=>`<button type="button" class="chip" data-set="preset" data-v="${k}">${k}</button>`).join('')}</div></div>`;
+    if(s.colors.length>1){const opts=Object.entries(CMODES).filter(([k])=>m==='find'?k!=='pod':true);
+      h+=field('How the colours are used',m==='find'?'The target colour changes; it shows at the top of the screen, and Voice coach says it out loud':m==='clearall'?'One per pod turns the pods into a rainbow':'One per pod: each pod keeps the same colour all drill',seg('cmode',opts,s.cmode==='one'?'random':s.cmode).replace('class="seg"','class="seg seg2"'))}
+    if(m==='gonogo'){h+=`<div class="field" style="display:grid;gap:10px"><div><b>Don't-hit colours</b><small>The distractors, one or more</small></div>${mswatch('dcolors',s.dcolors,s.colors)}</div>`;h+=field('How often a distractor shows','',stepper('dpct',s.dpct,5,90,5,'%'))}
+  }
+  h+=`</div>  <div class="panel sec"><h3>Timing</h3>
+   ${field('Number of pods','',stepper('pods',s.pods,m==='multi'?(s.players||2):1,12,1))}
+   ${field('Rounds','',stepper('rounds',s.rounds,1,20,1))}
+   ${field('Round length','How long each round lasts',stepper('work',s.work,5,600,5,'s'))}
+   ${field('Rest between rounds','',stepper('rest',s.rest,0,600,5,'s'))}
+   ${field('Get-ready countdown','Time to get in position before round 1',stepper('ready',s.ready??3,0,30,1,'s'))}
+   ${field('Round ends','',seg('emode',[['time','When time is up'],['hits','After a number of hits']],s.endHits>0?'hits':'time'))}
+   ${s.endHits>0?field('Hits to finish a round','The round also stops if time runs out first',stepper('endHits',s.endHits,1,500,1)):''}
+  </div><div class="panel"><b>Summary</b><p class="muted">${MODES[m]} · ${s.pods} pods · ${s.rounds} × ${s.work} s with ${s.rest} s rest · light ${lightText(s)} · total ${fmt(total(s))}</p></div>`;
+  $('ed').innerHTML=h;
+}
+const MPRE={easy:['Easy',3,2,1000,'pod'],medium:['Medium',4,3,700,'pod'],hard:['Hard',5,4,500,'one'],expert:['Expert',6,5,350,'one']};
+const ALLC=['Red','Blue','Green','Yellow','Cyan','Magenta','Orange','White'];
+function renderMem(s){const spd=s.dmin||700,own=s.cmode==='pod',pre=Object.keys(MPRE).find(k=>{const p=MPRE[k];return s.pods===p[1]&&(s.memStart||3)===p[2]&&spd===p[3]&&(p[4]==='pod')===own});
+  const btn=(k,v,l,on,sub)=>`<button type="button" data-set="${k}" data-v="${v}" aria-pressed="${on}">${l}${sub?`<small style="display:block;font-weight:400;opacity:.75">${sub}</small>`:''}</button>`;
+  $('ed').innerHTML=`<label class="lab" for="ed-name">Drill name<input type="text" id="ed-name" value="${esc(s.name)}"></label>
+  <div class="sec"><h3>Drill type</h3><div class="modes">${Object.keys(MODES).map(k=>`<button type="button" class="mode" data-set="mode" data-v="${k}" aria-pressed="${k===s.mode}" style="--m:${MCOL[k]}"><span class="mini"><i class="on" style="--c:${MCOL[k]}"></i></span><b>${MODES[k]}</b></button>`).join('')}</div></div>
+  <div class="panel sec"><h3>1 · Difficulty</h3><p class="muted">Pick a level to set everything at once, or fine-tune below.</p>
+    <div class="seg seg2">${Object.entries(MPRE).map(([k,p])=>btn('mpreset',k,p[0],pre===k,`${p[1]} pods · starts at ${p[2]}`)).join('')}</div>
+    ${pre?'':'<p class="muted" style="margin-top:8px">Custom settings</p>'}</div>
+  <div class="panel sec"><h3>2 · The pattern</h3>
+    ${field('Number of pods','More pods = harder to remember',stepper('pods',s.pods,2,12,1))}
+    ${field('Starting pattern length','How many flashes in the first pattern',stepper('memStart',s.memStart||3,2,10,1))}
+    <div class="field" style="display:grid;gap:8px"><div><b>Flash speed</b><small>How long each pod lights while showing the pattern</small></div>
+      <div class="seg seg2">${[[1000,'Slow','1 s'],[700,'Medium','0.7 s'],[500,'Fast','0.5 s'],[350,'Very fast','0.35 s']].map(([v,l,sub])=>btn('memspd',v,l,spd===v,sub)).join('')}</div></div>
+  </div>
+  <div class="panel sec"><h3>3 · Colours</h3>
+    <div class="seg seg2">${btn('memcol','pod','Each pod its own colour',own,'Easier: colours help you remember')}${btn('memcol','one','All the same colour',!own,'Harder: remember positions only')}</div>
+    ${own?'':`<div class="field" style="display:grid;gap:8px"><div><b>Colour</b></div><div class="swatch">${ALLC.map(c=>`<button type="button" data-set="memone" data-v="${c}" aria-pressed="${s.colors[0]===c}" aria-label="${c}" title="${c}" style="--c:${COLORS[c]}"></button>`).join('')}</div></div>`}
+  </div>
+  <div class="panel sec"><h3>4 · Rules</h3>
+    <div class="field" style="display:grid;gap:8px"><div><b>When the pattern is right</b><small>The next pattern is one longer (up to 12)</small></div></div>
+    <div class="field" style="display:grid;gap:8px"><div><b>After a mistake</b><small>All pods flash red, then a new pattern</small></div>
+      <div class="seg seg2">${btn('memFail','same','Same length again',s.memFail!=='short')}${btn('memFail','short','One shorter',s.memFail==='short')}</div></div>
+  </div>
+  <div class="panel sec"><h3>5 · Game length</h3>
+    ${field('Rounds','',stepper('rounds',s.rounds,1,20,1))}
+    ${field('Round length','How long each round lasts',stepper('work',s.work,15,600,5,'s'))}
+    ${field('Rest between rounds','',stepper('rest',s.rest,0,600,5,'s'))}
+    ${field('Get-ready countdown','',stepper('ready',s.ready??3,0,30,1,'s'))}
+  </div>
+  <div class="panel"><b>Summary</b><p class="muted">${s.pods} pods flash a pattern of ${s.memStart||3}, ${(spd/1000)} s per flash, ${own?'each pod in its own colour':'all '+s.colors[0].toLowerCase()}. Tap it back in order; right = one longer, wrong = ${s.memFail==='short'?'one shorter':'same length again'}. ${s.rounds} × ${s.work} s · total ${fmt(total(s))}. Score: patterns completed and longest pattern.</p></div>`}
+function memSet(s,k,v){if(k==='mpreset'){const p=MPRE[v];s.pods=p[1];s.memStart=p[2];s.dmin=s.dmax=p[3];memSet(s,'memcol',p[4]);return}
+  if(k==='memspd'){s.dmin=s.dmax=+v;return}
+  if(k==='memcol'){if(v==='pod'){s.colors=ALLC.slice();s.cmode='pod'}else{s.colors=[s.colors.find(c=>c!=='White')||'Blue'];s.cmode='one'}return}
+  if(k==='memone'){s.colors=[v];s.cmode='one';return}
+  if(k==='memFail')s.memFail=v}
+function afterCols(s){s.color=s.colors[0];if(s.colors.length>1&&s.cmode==='one')s.cmode='random';
+  s.dcolors=s.dcolors.filter(c=>!s.colors.includes(c));if(!s.dcolors.length)s.dcolors=[Object.keys(COLORS).find(c=>!s.colors.includes(c))||'Red']}
+function renderEdit2(s){const m=s.mode;
+  if(m==='steps'&&!Array.isArray(s.steps))s.steps=[{p:0,c:'Blue'},{p:1,c:'Red'},{p:0,c:'Green'}];
+  let h=`<label class="lab" for="ed-name">Drill name<input type="text" id="ed-name" value="${esc(s.name)}"></label>
+  <div class="sec"><h3>Drill type</h3><div class="modes">${Object.keys(MODES).map(k=>`<button type="button" class="mode" data-set="mode" data-v="${k}" aria-pressed="${k===m}" style="--m:${MCOL[k]}"><span class="mini"><i class="on" style="--c:${MCOL[k]}"></i></span><b>${MODES[k]}</b></button>`).join('')}</div><p class="muted" style="margin-top:6px">${HELP[m]}</p></div>`;
+  if(m==='steps'){
+    h+=`<div class="panel sec"><h3>Steps</h3>${field('Order','',seg('sorder',[['set','My own order'],['rand','Random']],s.random>0?'rand':'set'))}`;
+    if(s.random>0)h+=field('Number of random steps','Each run uses a new random order',stepper('random',s.random,3,100,1));
+    else{h+=s.steps.map((x,k)=>`<div class="stepedit"><span class="n">${k+1}</span><label class="row" style="gap:6px">Pod<select data-sp="${k}" aria-label="Step ${k+1} pod">${Array.from({length:s.pods},(_,i)=>`<option value="${i}"${i===x.p?' selected':''}>${i+1}</option>`).join('')}</select></label><span class="swatch" style="gap:4px">${Object.keys(COLORS).map(c=>`<button type="button" data-sc="${k}" data-v="${c}" aria-pressed="${c===x.c}" aria-label="Step ${k+1} ${c}" style="--c:${COLORS[c]};width:30px;height:30px;border-width:2px"></button>`).join('')}</span>${s.steps.length>2?`<button type="button" class="btn small ghost" data-sdel="${k}" aria-label="Remove step ${k+1}">✕</button>`:''}</div>`).join('');
+      h+=`<div class="row" style="padding-top:10px"><button type="button" class="btn small" data-sadd="1">+ Add step</button><span class="muted">The clock stops when the last step is hit.</span></div>`}
+    h+=`</div><div class="panel sec"><h3>Timing</h3>${field('Number of pods','',stepper('pods',s.pods,1,12,1))}${field('Runs','Repeat the whole sequence; the best run is your score',stepper('rounds',s.rounds,1,10,1))}${field('Rest between runs','',stepper('rest',s.rest,0,600,5,'s'))}${field('Get-ready countdown','For Start now. Start on hit has no countdown.',stepper('ready',s.ready??3,0,30,1,'s'))}</div>`;
+    if(s.random>0)h+=`<div class="panel sec"><h3>Colours</h3><div class="field" style="display:grid;gap:10px"><div><b>Light colours</b><small>Tap one or more</small></div>${mswatch('colors',s.colors)}</div></div>`;
+  }else{
+    h+=`<div class="panel sec"><h3>Beep test</h3>${field('Distance between pods','The pace is worked out from this',stepper('dist',s.dist||20,5,30,1,'m'))}${field('Start at level','',stepper('startLevel',s.startLevel||1,1,21,1))}${field('Misses in a row to end','',stepper('strike',s.strike||2,1,5,1))}${field('Number of pods','2 for shuttles; 1 if you run out and back to the same pod',stepper('pods',s.pods,1,2,1))}${field('Get-ready countdown','',stepper('ready',s.ready??5,0,30,1,'s'))}</div>
+    <div class="panel sec"><h3>Colours</h3><div class="field" style="display:grid;gap:10px"><div><b>Light colours</b><small>Tap one or more</small></div>${mswatch('colors',s.colors)}</div>${s.colors.length>1?field('How the colours are used','',seg('cmode',Object.entries(CMODES),s.cmode==='one'?'random':s.cmode).replace('class="seg"','class="seg seg2"')):''}</div>`;
+  }
+  $('ed').innerHTML=h}
+$('ed').addEventListener('change',e=>{const s=sess(S.sel.session),t=e.target;if(t.dataset.sp!=null){s.steps[+t.dataset.sp].p=+t.value;save();renderEdit()}});
+$('ed').addEventListener('click',e=>{const s=sess(S.sel.session),t=e.target.closest('button');if(!t)return;const d=t.dataset;
+  if(d.sc!=null){s.steps[+d.sc].c=d.v;save();renderEdit()}
+  if(d.sdel!=null){s.steps.splice(+d.sdel,1);save();renderEdit()}
+  if(d.sadd){const l=s.steps[s.steps.length-1];s.steps.push({p:(l.p+1)%s.pods,c:'Red'});save();renderEdit()}
+  if(d.set==='sorder'){s.random=d.v==='rand'?(s.random||20):0;save();renderEdit()}});
+function fix(s){if(s.mode==='steps'&&Array.isArray(s.steps))s.steps.forEach(x=>{if(x.p>=s.pods)x.p=s.pods-1});if(s.dmax<s.dmin)s.dmax=s.dmin;if(s.mode==='multi'&&s.pods<(s.players||2))s.pods=s.players||2;if(s.mode==='find'&&(s.lit||3)>s.pods)s.lit=Math.max(2,s.pods);save();renderEdit()}
+function setStep(el,v){const s=sess(S.sel.session),d=el.dataset,sc=+d.scale,st=+d.st;
+  v=Math.round(v/st)*st;v=Math.min(+d.max,Math.max(+d.min,v));v=+(v*sc).toFixed(3);s[d.k]=v;
+  if(d.k==='dmin'&&s.mode==='memory')s.dmax=v;
+  if(d.k==='dmax'&&s.dmax<s.dmin)s.dmin=s.dmax;fix(s)}
+$('ed').addEventListener('click',e=>{const s=sess(S.sel.session);
+  const b=e.target.closest('[data-d]');if(b){const el=b.closest('.step');setStep(el,s[el.dataset.k]/+el.dataset.scale+(+b.dataset.d)*(+el.dataset.st));return}
+  const t=e.target.closest('[data-set]');if(!t)return;const k=t.dataset.set,v=t.dataset.v;
+  if(['mpreset','memspd','memcol','memone','memFail'].includes(k)){memSet(s,k,v);save();return renderEdit()}
+  if(k==='tmode')s.timeout=v==='hit'?0:(s.timeout||2000);
+  else if(k==='emode')s.endHits=v==='hits'?(s.endHits||20):0;
+  else if(k==='mode'){const was=s.mode;s.mode=v;if(v==='memory'&&was!=='memory'){s.timeout=0;s.endHits=0;memSet(s,'mpreset','medium')}if(v==='beep'){s.pods=2;s.rounds=1}if(v==='steps')s.rounds=Math.min(s.rounds,3)}
+  else if(k==='sorder')return;
+  else if(k==='colors'){const has=s.colors.includes(v);if(has&&s.colors.length===1)return toast('Keep at least one colour');s.colors=has?s.colors.filter(c=>c!==v):[...s.colors,v];afterCols(s)}
+  else if(k==='preset'){let c=PRESETS[v].slice();if(s.mode==='gonogo'){c=c.filter(x=>!s.dcolors.includes(x));if(!c.length)return toast('Those are all don\'t-hit colours')}s.colors=c;if(s.cmode==='one')s.cmode='random';afterCols(s)}
+  else if(k==='dcolors'){const has=s.dcolors.includes(v);if(has&&s.dcolors.length===1)return toast('Keep at least one don\'t-hit colour');s.dcolors=has?s.dcolors.filter(c=>c!==v):[...s.dcolors,v]}
+  else if(k==='pcol'){const p=+t.dataset.p,o=s.pcolors.indexOf(v);if(o>=0&&o!==p)s.pcolors[o]=s.pcolors[p];s.pcolors[p]=v}
+  else s[k]=v;
+  fix(s)});
+$('ed').addEventListener('change',e=>{const s=sess(S.sel.session);
+  if(e.target.id==='ed-name'){s.name=e.target.value.trim()||'Untitled drill';save();return}
+  const el=e.target.closest('.step');if(el){const v=parseFloat(String(e.target.value).replace(',','.'));if(isNaN(v))return renderEdit();setStep(el,v)}});
+$('ed-back').onclick=$('ed-done').onclick=()=>{const n=$('ed-name');if(n){const s=sess(S.sel.session);s.name=n.value.trim()||'Untitled drill';save()}show('drill')};
+
+/* ---------- Tests ---------- */
+function art(t){const id='a'+t.id.replace(/\W/g,''),g=t.ground||'gym',G={track:['#5a2420','#b04c3f'],field:['#16351a','#3f7d38'],gym:['#121c40','#2e4486']}[g];
+  let x=`<svg viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${G[0]}"/><stop offset="1" stop-color="${G[1]}"/></linearGradient><radialGradient id="${id}v" cx=".5" cy=".45" r=".75"><stop offset=".5" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".6"/></radialGradient><linearGradient id="${id}t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".55"/><stop offset=".45" stop-color="#000" stop-opacity="0"/></linearGradient><marker id="${id}m" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L6 3L0 6z" fill="#fff"/></marker></defs><rect width="160" height="100" fill="url(#${id})"/>`;
+  if(g==='track')for(let k=-3;k<9;k++)x+=`<line x1="${k*26}" y1="100" x2="${40+k*12}" y2="0" stroke="#fff" stroke-opacity=".45" stroke-width=".7"/>`;
+  if(g==='field')for(let k=0;k<9;k++)x+=`<polygon points="${k*20-10},100 ${k*20+10},100 ${50+k*9},0 ${41+k*9},0" fill="#fff" opacity="${k%2?.05:0}"/>`;
+  if(g==='gym'){for(let k=1;k<7;k++)x+=`<line x1="0" y1="${k*k*2.6+8}" x2="160" y2="${k*k*2.6+8}" stroke="#9fb4ff" stroke-opacity=".12"/>`;for(let k=-4;k<13;k++)x+=`<line x1="${k*16}" y1="100" x2="${80+(k-4)*5}" y2="0" stroke="#9fb4ff" stroke-opacity=".08"/>`}
+  const L=t.layout||[],st=(t.steps||[]).map(a=>Array.isArray(a)?{p:a[0],c:a[1]}:a),col={};st.forEach(a=>{if(!col[a.p])col[a.p]=a.c});
+  const GT=t.cap?'<g transform="translate(8 -4) scale(.9)">':'<g>';x+=GT;
+  for(let k=0;k+1<st.length;k++){const A=L[st[k].p],B=L[st[k+1].p];if(!A||!B)continue;const dx=B[0]-A[0],dy=B[1]-A[1],d=Math.hypot(dx,dy)||1,o=(k%2?2.2:-2.2),nx=-dy/d*o,ny=dx/d*o;
+    x+=`<line x1="${A[0]+dx/d*9+nx}" y1="${A[1]+dy/d*5+ny}" x2="${B[0]-dx/d*10+nx}" y2="${B[1]-dy/d*6+ny}" stroke="#fff" stroke-width=".9" stroke-dasharray="2 1.6" marker-end="url(#${id}m)" opacity=".85"/>`}
+  if(t.label)x+=t.label;
+  L.forEach(([px,py],i)=>{const dim=(t.dim||[]).includes(i),c=dim?'#3a4257':COLORS[(t.pc&&t.pc[i])||col[i]||(t.colors||['Cyan'])[0]];
+    x+=`<ellipse cx="${px}" cy="${py+1}" rx="15" ry="6" fill="${c}" opacity="${dim?0:.28}"/><ellipse cx="${px}" cy="${py+2.6}" rx="8.6" ry="3.2" fill="#000" opacity=".45"/><path d="M${px-8} ${py}v1.6a8 3 0 0 0 16 0V${py}z" fill="#8f97a8"/><ellipse cx="${px}" cy="${py}" rx="8" ry="3" fill="#d8dde8"/><ellipse cx="${px}" cy="${py-.3}" rx="5.6" ry="2" fill="${c}"/><text x="${px}" y="${py+9.5}" text-anchor="middle" font-size="5.5" font-weight="700" fill="#fff" font-family="Barlow,sans-serif">${i+1}</text>`;
+    const mk=t.mark&&t.mark[i];if(mk){const w=mk.length*3.4+6;x+=`<rect x="${px-w/2}" y="${py-16}" width="${w}" height="8" rx="4" fill="#000" opacity=".6"/><text x="${px}" y="${py-10.2}" text-anchor="middle" font-size="5.4" font-weight="800" fill="#fff" font-family="Barlow,sans-serif">${mk}</text>`}});
+  (t.emo||[]).forEach(([ex,ey,e,sz])=>{x+=`<text x="${ex}" y="${ey}" text-anchor="middle" font-size="${sz||11}" style="filter:drop-shadow(0 1px 1.5px #000)">${e}</text>`});
+  x+='</g>'+`<rect width="160" height="100" fill="url(#${id}v)" pointer-events="none"/><rect width="160" height="100" fill="url(#${id}t)" pointer-events="none"/>`;
+  if(t.tap){x+=GT;L.forEach(([px,py],i)=>{x+=`<ellipse data-spot="${i}" cx="${px}" cy="${py+1}" rx="14" ry="9" fill="#fff" fill-opacity="0" style="cursor:pointer"><title>Light up spot ${i+1}</title></ellipse>`});x+='</g>'}
+  if(t.cap)x+=`<rect x="5" y="86.5" width="150" height="11" rx="5.5" fill="#000" opacity=".66" pointer-events="none"/><text x="80" y="94.2" text-anchor="middle" font-size="6.3" font-weight="800" fill="#fff" font-family="Barlow,sans-serif" pointer-events="none">${t.cap}</text>`;
+  return x+'</svg>'}
+/* kid-simple captions and symbols */
+const HAND='\u{1F446}',RUN='\u{1F3C3}',EYES='\u{1F440}',HOME='\u{1F3E0}',YES='\u2705',NO='\u274C',CLOCK='\u23F1\uFE0F',MUSCLE='\u{1F4AA}',BRAIN='\u{1F9E0}';
+const handAt=(L,i)=>L[i]?[L[i][0]+9,L[i][1]+13,HAND,11]:null;
+function testDecor(t){const L=t.layout||[],st=(t.steps||[]).map(a=>Array.isArray(a)?{p:a[0],c:a[1]}:a),e=[],c0=(t.colors||['Green'])[0];let cap='';
+  if(t.mode==='gonogo')cap=`${YES} Tap ${c0.toLowerCase()}   ${NO} Don't tap ${((t.dcolors||['Red'])[0]).toLowerCase()}`;
+  else if(t.id==='t-plank')cap=`${MUSCLE} Hold a plank and tap the light ${HAND}`;
+  else if(t.mode==='beep')cap=`${RUN} Run to the light before the next beep!`;
+  else if(t.kind==='time'&&!t.random)cap=`${RUN} Follow the arrows, tap every light ${CLOCK}`;
+  else if(t.random)cap=`${HAND} Tap each light as fast as you can ${CLOCK}`;
+  else cap=`${HAND} Tap as many lights as you can!`;
+  const x={...t,cap,emo:e,mark:{},pc:{},dim:[]},n=L.length;
+  if(t.kind==='time'||t.mode==='beep'){const s0=st[0]?st[0].p:0;if(L[s0])e.push([L[s0][0]-15,L[s0][1]+4,RUN,12])}
+  else if(t.mode==='gonogo'){const a=0,b=n-1;x.pc[b]=(t.dcolors||['Red'])[0];x.mark[a]=YES+' TAP';x.mark[b]=NO+' NO';x.dim=L.map((_,i)=>i).filter(i=>i!==a&&i!==b);const h=handAt(L,a);if(h)e.push(h)}
+  else{const on=Math.min(1,n-1);x.dim=L.map((_,i)=>i).filter(i=>i!==on);x.mark[on]='TAP ME';const h=handAt(L,on);if(h)e.push(h)}
+  return x}
+function drillDecor(t,s){const L=t.layout,e=[],m=s.mode,C=(s.colors||['Blue'])[0].toLowerCase(),mk=t.mark||{};const lit=Object.keys(mk).map(Number);let cap='';
+  const hand=i=>{const h=handAt(L,i);if(h)e.push(h)};
+  if(m==='random'){cap=`${HAND} Tap the pod that lights up!`;hand(lit[0]);for(const k in mk)mk[k]='TAP ME'}
+  else if(m==='sequence'){cap=`${HAND} Tap them in order: 1, 2, 3...`;hand(0)}
+  else if(m==='home'){cap=`${HOME} Tap a light, then run back home!`;mk[0]=HOME+' HOME';e.push([L[0][0]-17,L[0][1]+4,RUN,12])}
+  else if(m==='clearall'){cap=`${HAND} Turn ALL the lights off, fast!`;for(const k in mk)delete mk[k];hand(0);if(L.length>2)hand(L.length-1)}
+  else if(m==='gonogo'){const dc=((s.dcolors||['Red'])[0]).toLowerCase();cap=`${YES} Tap ${C}   ${NO} Don't tap ${dc}`;
+    for(const k in mk){if(mk[k]==='HIT'){mk[k]=YES+' TAP';hand(+k)}else mk[k]=NO+' NO'}}
+  else if(m==='find'){cap=`${EYES} Find the ${C} one and tap it!`;for(const k in mk){mk[k]=YES+' '+C.toUpperCase();hand(+k)}}
+  else if(m==='memory'){cap=`${EYES} Watch the lights, then copy them! ${BRAIN}`}
+  else if(m==='multi'){cap=`${RUN} Race! Tap YOUR colour first`;for(const k in mk)mk[k]=mk[k].replace('P','PLAYER ')}
+  else if(m==='steps'){cap=s.random>0?`${HAND} Tap each light as fast as you can ${CLOCK}`:`${RUN} Follow the arrows, fast as you can ${CLOCK}`;const f=(s.steps||[])[0];if(f&&!s.random)e.push([L[f.p][0]-13,L[f.p][1]+4,RUN,12])}
+  else if(m==='beep'){cap=`${RUN} Run to the light before the beep!`;e.push([80,80,RUN,13])}
+  t.cap=cap;t.emo=e;return t}
+function podsLay(n){if(n<=6)return arcLay(n);const a=Math.ceil(n/2),b=n-a,row=(k,m,x0,x1,y)=>[Math.round(x0+(x1-x0)*(m>1?k/(m-1):.5)),y];
+  return[...Array.from({length:a},(_,k)=>row(k,a,18,142,86)),...Array.from({length:b},(_,k)=>row(k,b,30,130,56))]}
+const cardArt=s=>drillArt(s,true).replace('viewBox="0 0 160 100"','viewBox="0 -36 160 136"').replace(/<rect width="160" height="100"/g,'<rect y="-36" width="160" height="136"');
+function drillPT(s){const n=Math.max(1,Math.min(12,s.pods|0)),C=(s.colors&&s.colors.length?s.colors:['Blue']),t={id:'d:'+s.id,ground:'gym',layout:podsLay(n),colors:[C[0]],pc:{}};
+  if(s.mode==='home')t.layout=[[80,88],...(n>1?arcLay(n-1).map(([x,y])=>[x,y-26]):[])];
+  if(s.mode==='beep')t.layout=[[24,74],[136,74]].slice(0,Math.max(2,n));
+  if(s.mode==='steps'&&Array.isArray(s.steps)&&!s.random)t.steps=s.steps;
+  for(let i=0;i<n;i++){if(s.mode==='multi')t.pc[i]=pcol(s,i%(s.players||2));else if(s.cmode==='pod'||s.mode==='clearall')t.pc[i]=C[i%C.length]}
+  return t}
+const placeT=()=>cur==='test'?test(S.sel.test):cur==='drill'&&sess(S.sel.session)?drillPT(sess(S.sel.session)):null;
+const placeEl=()=>$(cur==='test'?'ts-place':'dr-place');
+function drillArt(s,noTap){const n=Math.max(1,Math.min(12,s.pods|0)),m=s.mode,C=(s.colors&&s.colors.length?s.colors:['Blue']),all=[...Array(n).keys()];
+  const t={id:'d'+s.id,ground:'gym',layout:drillPT(s).layout,colors:[C[0]],dim:[],mark:{},pc:{}};
+  const only=(on)=>{t.dim=all.filter(i=>!on.includes(i))};
+  if(m==='random'){const on=n>2?Math.floor(n/2):0;only([on]);t.mark[on]='HIT'}
+  else if(m==='sequence'){t.steps=all.map(i=>({p:i,c:C[i%C.length]}));t.mark[0]='START'}
+  else if(m==='home'){t.layout=[[80,88],...(n>1?arcLay(n-1).map(([x,y])=>[x,y-26]):[])];t.steps=n>2?[{p:0,c:C[0]},{p:1,c:C[0]},{p:0,c:C[0]},{p:n-1,c:C[0]}]:n>1?[{p:0,c:C[0]},{p:1,c:C[0]}]:[];t.mark[0]='HOME'}
+  else if(m==='clearall'){all.forEach(i=>t.pc[i]=C[i%C.length]);t.mark[0]='HIT ALL'}
+  else if(m==='gonogo'){const a=Math.min(1,n-1),b=n>2?n-1:-1,dc=(s.dcolors||['Red'])[0];only([a,b].filter(i=>i>=0));t.pc[a]=C[0];t.mark[a]='HIT';if(b>=0){t.pc[b]=dc;t.mark[b]='AVOID'}}
+  else if(m==='find'){const k=Math.min(Math.max(2,s.lit||3),n),on=all.slice(0,k).map(i=>Math.round(i*(n-1)/Math.max(1,k-1)));const dec=Object.keys(COLORS).filter(c=>c!==C[0]&&c!=='White');
+    only(on);on.forEach((i,j)=>{t.pc[i]=j===1||k<2?C[0]:dec[j%dec.length]});t.mark[on[k<2?0:1]]='FIND '+C[0].toUpperCase()}
+  else if(m==='memory'){const len=Math.min(n,Math.max(2,s.memStart||3)),seq=[];for(let k=0;seq.length<len;k++){const i=(k*2+1)%n;if(!seq.includes(i))seq.push(i);else seq.push(all.find(j=>!seq.includes(j)))}
+    only(seq);t.steps=seq.map(i=>({p:i,c:s.cmode==='pod'?C[i%C.length]:C[0]}));seq.forEach((i,k)=>t.mark[i]=String(k+1))}
+  else if(m==='multi'){const P=s.players||2,on=all.filter(i=>i%Math.max(1,Math.floor(n/P))===0).slice(0,P);only(on);on.forEach((i,p)=>{t.pc[i]=pcol(s,p);t.mark[i]='P'+(p+1)})}
+  else if(m==='steps'){const st=(Array.isArray(s.steps)?s.steps:[]).slice(0,8);if(s.random>0){only([]);t.mark[Math.floor(n/2)]='RANDOM'}else{t.steps=st;if(st[0])t.mark[st[0].p]='START'}}
+  else if(m==='beep'){t.layout=[[24,74],[136,74]];t.steps=[{p:0,c:C[0]},{p:1,c:C[0]},{p:0,c:C[0]}];t.label=`<text x="80" y="62" text-anchor="middle" font-size="7" font-weight="800" fill="#fff" font-family="Barlow,sans-serif">${s.dist||20} m</text>`}
+  t.tap=!noTap;if(noTap)t.id='c'+s.id;return art(drillDecor(t,s))}
+function howTo(s){const n=s.pods,w=`${s.rounds} round${s.rounds>1?'s':''} of ${s.work} s`,lt=s.timeout>0?`If it isn't hit within ${secs(s.timeout)}, it moves on and counts as a miss.`:'It stays on until it is hit.';
+  const C=(s.colors||['Blue']).join(', ').toLowerCase(),D=(s.dcolors||['Red']).join(', ').toLowerCase();
+  return({random:[`Place ${n} pods around the client, each within a step or two.`,`One pod lights at a time, in a random spot. ${lt}`,'Hit it as fast as you can; the next one lights after a short gap.',`Score: total hits and average reaction time over ${w}.`],
+   sequence:[`Place ${n} pods in a line or circle, numbered 1 to ${n}.`,`Pods light in order: 1, 2, 3… then back to 1. ${lt}`,'Move to each one and hit it; work on smooth, quick footwork.',`Score: total hits over ${w}.`],
+   home:['Put pod 1 in the middle: that is home.',`Place the other ${n-1} pods around it.`,'The lights go home, random pod, home, random pod… Hit each one and come back.',`Score: total hits over ${w}.`],
+   clearall:[`Place ${n} pods around the client.`,'All pods light up at once.','Turn them all off as fast as possible; each full clear is one point.',`Score: clears and average time per clear over ${w}.`],
+   gonogo:[`Place ${n} pods around the client.`,`Hit only ${C}. Leave ${D} alone: it goes off by itself.`,'Hitting the wrong colour counts as an error.',`Score: hits, misses and errors over ${w}.`],
+   find:[`Place ${n} pods around the client.`,`Several pods light up in different colours at the same time.`,`Find and hit the ${C} one; the others are decoys.`,`Score: hits and reaction time over ${w}.`],
+   memory:[`Place ${n} pods in a row or circle where the client can see them all.`,`Watch: the pods flash a pattern of ${s.memStart||3}${s.cmode==='pod'?', each pod in its own colour':''}.`,'Tap the same pods back in the same order. A tapped pod flashes white.','Right: all green and the next pattern is one longer. Wrong: all red, then a new pattern.',`Score: patterns completed and the longest pattern, over ${w}.`],
+   multi:[`Place ${n} pods between ${s.players||2} players.`,'Each player has their own colour; their pods light at the same time.','Race to hit your colour; the next one lights straight away.',`Score: hits per player over ${w}.`],
+   steps:[`Place ${n} pods as shown on the map.`,s.random>0?`${s.random} pods light in a random order, one after another.`:`Pods light in the order shown (${(s.steps||[]).length} steps).`,'Hit each one as fast as you can; the clock stops on the last hit.','Score: total time, with a time for every step.'],
+   beep:[`Place 2 pods ${s.dist||20} m apart.`,'Run to the lit pod and hit it before the next one lights.','Each level the pace gets faster.',`The test ends after ${s.strike||2} misses in a row. Score: level reached and estimated VO2 max.`]})[s.mode]||[HELP[s.mode]]}
+const KIND={time:'Timed test',level:'Level test',hits:'Score test'};
+const clockIco='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#27d3f0" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M10 2.5h4"/></svg>';
+function testBest(t){const h=S.history.filter(x=>x.test===t.id&&x.score!=null||x.test===t.id&&t.kind==='hits');if(!h.length)return null;
+  return h.reduce((a,b)=>!a?b:t.kind==='time'?(b.score<a.score?b:a):t.kind==='level'?(b.score>a.score?b:a):(b.hits>a.hits?b:a),null)}
+function renderTests(){const q=($('t-search').value||'').toLowerCase();
+  $('t-grid').innerHTML=TESTS.filter(t=>!q||(t.name+' '+t.goals.join(' ')).toLowerCase().includes(q)).map(t=>{const b=testBest(t);return `<button class="tcard" data-t="${t.id}">${art(testDecor(t))}<span class="tx"><h3>${t.name}</h3><span class="kind">${clockIco}${KIND[t.kind]}</span></span>${t.pop?'<span class="pop">POPULAR</span>':''}${b?`<span class="best">Best ${esc(scoreText(b))}</span>`:''}</button>`}).join('')||'<p class="muted">No tests match.</p>'}
+$('t-search').oninput=renderTests;
+$('t-grid').onclick=e=>{const b=e.target.closest('[data-t]');if(b){S.sel.test=b.dataset.t;save();show('test')}};
+const ICO={pods:'<svg viewBox="0 0 24 24"><ellipse cx="12" cy="14" rx="8.5" ry="4.5"/><path d="M3.5 14v-2.5c0-2.5 3.8-4.5 8.5-4.5s8.5 2 8.5 4.5V14"/></svg>',hits:'<svg viewBox="0 0 24 24"><path d="M9 11V5a1.5 1.5 0 0 1 3 0v5M12 10V4a1.5 1.5 0 0 1 3 0v6M15 10V6a1.5 1.5 0 0 1 3 0v7c0 4-2.5 7-6 7-3 0-4.5-1.5-6.5-5L4 12a1.5 1.5 0 0 1 2.5-1.5L9 13"/></svg>',levels:'<svg viewBox="0 0 24 24"><path d="M3 19h5v-5h5V9h5V4h3"/></svg>',time:'<svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M10 2.5h4"/></svg>',out:'<svg viewBox="0 0 24 24"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/></svg>'};
+function renderTest(){const t=test(S.sel.test);if(!t)return show('tests');const s=normal(t);
+  $('ts-art').innerHTML=art({...testDecor(t),tap:1})+'<button class="back" data-go="tests"><span class="ar">←</span>Tests</button>';
+  const info=[[ICO.pods,`${t.pods} pods`,'']];
+  if(t.mode==='steps')info.push([ICO.hits,t.random?`${t.random} hits`:`${t.steps.length} hits`,t.random?'random order':''],[ICO.time,'Timed','fastest wins']);
+  else if(t.mode==='beep')info.push([ICO.levels,'21 levels','change in pace'],[ICO.time,'Hit or timeout',''],[ICO.out,'Strikeout',`${t.strike||2} misses in a row`]);
+  else info.push([ICO.time,`${t.work} seconds`,''],[ICO.hits,'Most hits','wins']);
+  const st=s.steps&&!t.random?`<div><h4>Steps (${s.steps.length})</h4><div class="steps">${s.steps.map((x,k)=>`${k?'<span class="a">›</span>':''}<span class="s"><i style="background:${COLORS[x.c]}"></i>${x.p+1}</span>`).join('')}</div></div>`:'';
+  $('ts-body').innerHTML=`<p class="muted taphint">Tap a pod in the picture above to light up the real pod you placed on that spot.</p><h2>${t.name}</h2>
+    <div><h4>Set-up</h4><p>${esc(t.setup)}</p>${t.vkey&&t.pods!==TESTS.find(x=>x.id===t.id).pods?`<p style="margin-top:6px"><b>Your version uses ${t.pods} pods:</b> spread them in an arc within reach, as on the map.</p>`:''}<p style="margin-top:6px"><b>Distances:</b> ${esc(t.dtext)}</p></div>
+    <div><h4>Objective</h4><p class="muted" style="font-size:16px">${esc(t.obj)}</p></div>
+    <div><h4>Goals</h4><div class="row" style="gap:8px">${t.goals.map(g=>`<span class="goal">${g}</span>`).join('')}</div></div>
+    <div><h4>Test information</h4><div class="info">${info.map(([i,a,b])=>`<div><i>${i}</i><span>${a}${b?`<small>${b}</small>`:''}</span></div>`).join('')}</div></div>${st}`;
+  $('ts-client').innerHTML='<option value="">No client (don\'t save)</option>'+S.clients.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+  $('ts-client').value=client(S.sel.client)?S.sel.client:'';
+  $('ts-hit').hidden=t.mode!=='steps';$('ts-hit').nextElementSibling.hidden=t.mode!=='steps';
+  const rows=S.history.filter(x=>x.test===t.id&&(x.variant||'')===(t.vkey||'')&&(x.score!=null||t.kind==='hits'));const best={};
+  for(const r of rows){const k=r.client,b=best[k];const v=t.kind==='hits'?r.hits:r.score;if(!b||(t.kind==='time'?v<b.v:v>b.v))best[k]={v,r}}
+  const lb=Object.values(best).sort((a,b)=>t.kind==='time'?a.v-b.v:b.v-a.v);
+  $('ts-board').innerHTML=`<h3>Leaderboard${t.vkey?' <small class="muted">· your version</small>':''}</h3>${lb.length?`<div class="lb">${lb.slice(0,10).map((x,k)=>`<span class="r">${k+1}</span><span>${esc(client(x.r.client)?.name||'Removed client')}<br><small class="muted">${esc(x.r.date)}</small></span><b>${esc(scoreText(x.r))}</b>`).join('')}</div>`:'<p class="muted">No results yet. Pick a client and run the test; each client\'s best shows here.</p>'}`;
+  renderTopt(t);renderPodStrip();renderPlace()}
+function renderTopt(t){const el=$('ts-opt');if(!TOPT[t.id]){el.hidden=true;return}el.hidden=false;
+  const o={...topDef(TESTS.find(x=>x.id===t.id)),...(S.topt?.[t.id]||{})},sg=(k,opts)=>`<div class="seg seg2">${opts.map(([v,l])=>`<button type="button" data-o="${k}" data-v="${v}" aria-pressed="${String(o[k])===String(v)}">${l}</button>`).join('')}</div>`;
+  const sw=(k,skip)=>`<div class="swatch">${Object.keys(COLORS).filter(c=>c!==skip).map(c=>`<button type="button" data-o="${k}" data-v="${c}" aria-pressed="${o[k]===c}" aria-label="${c}" title="${c}" style="--c:${COLORS[c]}"></button>`).join('')}</div>`;
+  el.innerHTML=`<div class="row" style="justify-content:space-between"><h3>Difficulty &amp; options</h3>${t.vkey?'<button class="btn small" data-o="reset">Back to standard</button>':''}</div>
+  <p class="muted">${t.vkey?`<b>Your version:</b> ${esc(t.vkey)}. The leaderboard below only compares results with these same settings.`:'This is the standard test. Change anything below to make your own version; it\'s remembered for next time.'}</p>
+  <div class="field"><div><b>Number of pods</b><small>The map below updates</small></div><div class="step"><button type="button" data-o="pods" data-v="${o.pods-1}" aria-label="Fewer pods"${o.pods<=2?' disabled':''}>−</button><input value="${o.pods}" readonly aria-label="Pods"><button type="button" data-o="pods" data-v="${o.pods+1}" aria-label="More pods"${o.pods>=8?' disabled':''}>+</button></div></div>
+  <div class="stack"><div><b>Speed</b><small class="muted"> · how long each light stays on</small></div>${sg('speed',[['std','Standard'],['hit','Until hit'],['slow','Slow (2 s)'],['med','Medium (1.2 s)'],['fast','Fast (0.7 s)'],['random','Random gaps']])}</div>
+  <div class="stack"><b>What to hit</b>${sg('rule',[['all','Every light'],['avoid','One colour, avoid another']])}</div>
+  ${o.rule==='all'?`<div class="stack"><b>Order</b>${sg('order',[['alt','Take turns'],['rand','Random pod']])}</div><div class="stack"><b>Light colour</b>${sw('hit')}</div>`
+   :`<div class="stack"><b>Hit this colour</b>${sw('hit')}</div><div class="stack"><b>Don't hit this colour</b>${sw('avoid')}</div>`}
+  <div class="stack"><b>Length</b>${sg('work',[[20,'20 s'],[30,'30 s'],[45,'45 s'],[60,'60 s']])}</div>`}
+$('ts-opt').onclick=e=>{const b=e.target.closest('[data-o]');if(!b||b.disabled)return;const id=S.sel.test,base=TESTS.find(x=>x.id===id);S.topt=S.topt||{};
+  if(b.dataset.o==='reset'){delete S.topt[id];delete S.place?.[id];save();renderTest();return toast('Back to the standard test')}
+  const o={...topDef(base),...(S.topt[id]||{})},k=b.dataset.o;let v=b.dataset.v;if(k==='pods'||k==='work')v=+v;
+  if(k==='pods'){v=Math.max(2,Math.min(8,v));if(S.place)delete S.place[id]}
+  if(k==='hit'&&v===o.avoid)o.avoid=o.hit;if(k==='avoid'&&v===o.hit)o.hit=o.avoid;o[k]=v;if(o.hit===o.avoid)o.avoid=o.hit==='Red'?'Blue':'Red';
+  const d=topDef(base);if(Object.keys(d).every(q=>d[q]===o[q]))delete S.topt[id];else S.topt[id]=o;save();renderTest()};
+/* pod placement on the test map */
+let selReal=null;
+function placeMap(t){S.place=S.place||{};let m=S.place[t.id];const n=t.layout.length;
+  if(!Array.isArray(m)||m.length!==n)m=Array.from({length:n},(_,i)=>i<S.podOrder.length?i:-1);
+  m=m.map(j=>j<S.podOrder.length?j:-1);S.place[t.id]=m;return m}
+const spotCol=(t,i)=>{if(t.pc&&t.pc[i])return t.pc[i];const st=(t.steps||[]).map(a=>Array.isArray(a)?a:[a.p,a.c]).find(a=>a[0]===i);return st?st[1]:(t.colors||['Cyan'])[0]};
+function renderPlace(){const t=placeT(),el=placeEl();if(!t||!el)return;const what=cur==='test'?'test':'drill';const m=S.podOrder.length,map=placeMap(t);
+  el.innerHTML=`<div class="row" style="justify-content:space-between"><h3>Place your pods</h3>${m?'<button class="btn small" id="pl-light">Light them up</button>':''}</div>
+  <p class="muted">${m?'Drag each of your pods onto its spot, or tap a pod and then a spot. <b>Light them up</b> lights each real pod in its spot\'s colour so you can carry it to the right place.':'Add your real pods in the Pods tab, then come back to place them. The map shows where each spot is.'}</p>
+  <div class="pmap" id="pmap">${art(t)}${t.layout.map(([x,y],i)=>`<button class="slot" data-slot="${i}" style="left:${x/1.6}%;top:${y}%" aria-label="Spot ${i+1}">${map[i]>=0?`<span class="chipp" data-real="${map[i]}" style="--c:${COLORS[spotCol(t,i)]};--d:${podDev(map[i])?'#2ee66b':'#666'}"><i></i>Pod ${map[i]+1}</span>`:`<span class="empty">${m?'Drop a pod':'Spot '+(i+1)}</span>`}</button>`).join('')}</div>
+  ${m?`<div><b>Your pods</b> <span class="muted">· green dot = connected</span></div><div class="tray">${S.podOrder.map((_,j)=>`<span class="chipp${map.includes(j)?' used':''}${selReal===j?' sel':''}" data-real="${j}" style="--d:${podDev(j)?'#2ee66b':'#666'}"><i></i>Pod ${j+1}</span>`).join('')}</div><p class="note">The numbers under the pods on the map are the spots in the ${what}. Tap a spot to flash the pod you placed there.</p>`:''}`}
+function assign(j,i){const t=placeT(),map=placeMap(t);const from=map.indexOf(j);
+  if(i==null){if(from>=0)map[from]=-1}else{const prev=map[i];map[i]=j;if(from>=0&&from!==i)map[from]=prev}
+  S.place[t.id]=map;save();selReal=null;renderPlace();renderPodStrip();
+  if(i!=null){const d=podDev(j);if(d)flashDev(d,COLORS[spotCol(t,i)],2)}}
+function flashSlot(j){const t=(cur==='test'||cur==='drill')&&placeT();if(!t)return;const i=placeMap(t).indexOf(j);const el=document.querySelector(`.slot[data-slot="${i}"]`);if(el){el.classList.add('hl');setTimeout(()=>el.classList.remove('hl'),500)}}
+let drag=null;
+['ts-place','dr-place'].forEach(id=>$(id).addEventListener('pointerdown',e=>{const c=e.target.closest('.chipp');if(!c)return;e.preventDefault();
+  drag={j:+c.dataset.real,x:e.clientX,y:e.clientY,moved:false,src:c,fromSlot:!!c.closest('.slot')};c.setPointerCapture?.(e.pointerId)}));
+['ts-place','dr-place'].forEach(id=>$(id).addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  if(!drag.moved&&Math.hypot(dx,dy)>6){drag.moved=true;drag.g=drag.src.cloneNode(true);drag.g.classList.add('dragghost');document.body.appendChild(drag.g)}
+  if(drag.g){drag.g.style.left=e.clientX+'px';drag.g.style.top=e.clientY+'px';
+    document.querySelectorAll('.slot.hl').forEach(s=>s.classList.remove('hl'));const s=document.elementFromPoint(e.clientX,e.clientY)?.closest('.slot');if(s)s.classList.add('hl')}}));
+const endDrag=e=>{if(!drag)return;const d=drag;drag=null;d.g?.remove();
+  if(!d.moved){if(d.fromSlot){const i=+d.src.closest('.slot').dataset.slot;const dv=podDev(d.j);if(dv)flashDev(dv,COLORS[spotCol(placeT(),i)],2);toast(`Pod ${d.j+1} goes on spot ${i+1}`)}else{selReal=selReal===d.j?null:d.j;renderPlace();if(selReal!=null)toast(`Now tap the spot for pod ${d.j+1}`)}return}
+  const s=document.elementFromPoint(e.clientX,e.clientY)?.closest('.slot');
+  if(s)assign(d.j,+s.dataset.slot);else if(d.fromSlot)assign(d.j,null);else renderPlace()};
+['ts-place','dr-place'].forEach(id=>{$(id).addEventListener('pointerup',endDrag);$(id).addEventListener('pointercancel',()=>{drag?.g?.remove();drag=null})});
+['ts-place','dr-place'].forEach(id=>$(id).addEventListener('click',e=>{const s=e.target.closest('.slot');
+  if(e.target.id==='pl-light'){const t=placeT(),map=placeMap(t);let n=0;map.forEach((j,i)=>{const d=podDev(j);if(d){n++;btWrite(d,colorBytes(COLORS[spotCol(t,i)]));setTimeout(()=>btWrite(d,colorBytes(null)),8000)}});toast(n?'Each pod shows its spot colour for 8 seconds. Match it to the map.':'Connect your pods first.');return}
+  if(s&&selReal!=null&&!e.target.closest('.chipp')){assign(selReal,+s.dataset.slot);return}
+  if(s&&selReal!=null){assign(selReal,+s.dataset.slot)}}));
+$('ts-client').onchange=e=>{S.sel.client=e.target.value;save()};
+const runTest=onHit=>{const t=test(S.sel.test);start({...t,name:t.name+(t.vkey?` (${t.vkey})`:'')},{onHit,testId:t.id,variant:t.vkey||'',map:S.podOrder.length?placeMap(t):null})};
+$('ts-now').onclick=()=>quickThen(()=>runTest(false));$('ts-hit').onclick=()=>quickThen(()=>runTest(true));
+function lightFor(d,col,ms=2000){btWrite(d,colorBytes(col));clearTimeout(d.lfT);d.lfT=setTimeout(()=>{if(!R)btWrite(d,colorBytes(null))},ms)}
+function pingSpot(el){el.classList.add('ping');setTimeout(()=>el.classList.remove('ping'),900)}
+$('ts-art').addEventListener('click',e=>{const el=e.target.closest('[data-spot]');if(!el||R)return;const i=+el.dataset.spot,t=test(S.sel.test);pingSpot(el);
+  if(!S.podOrder.length)return toast('Add your pods in the Pods tab first.');
+  const j=placeMap(t)[i];if(j==null||j<0)return toast(`No pod is placed on spot ${i+1} yet. Drag one onto it in "Place your pods".`);
+  const d=podDev(j);if(!d)return toast(`Spot ${i+1} is your Pod ${j+1}, but it isn't connected.`);
+  lightFor(d,COLORS[spotCol(t,i)]);flashSlot(j);toast(`Spot ${i+1}: your Pod ${j+1} is lit`)});
+$('dr-hero').addEventListener('click',e=>{const el=e.target.closest('[data-spot]');if(!el||R)return;const i=+el.dataset.spot,s=sess(S.sel.session);pingSpot(el);const pt=drillPT(s),pm=placeMap(pt);
+  if(!S.podOrder.length)return toast('Add your pods in the Pods tab first.');
+  const j=pm[i];if(j==null||j<0)return toast(`No pod is placed on spot ${i+1} yet. Drag one onto it in "Place your pods".`);
+  const d=podDev(j);if(!d)return toast(`Spot ${i+1} is your Pod ${j+1}, but it isn't connected.`);
+  lightFor(d,COLORS[spotCol(pt,i)]);flashSlot(j);toast(j===i?`Pod ${j+1} is lit`:`Spot ${i+1}: your Pod ${j+1} is lit`)});
+$('ts-copy').onclick=()=>{const t=normal(test(S.sel.test));delete t.layout;delete t.setup;delete t.obj;delete t.goals;delete t.pop;delete t.ground;const c={...t,id:uid(),name:t.name+' (my version)'};S.sessions.push(c);S.sel.session=c.id;save();show('edit');toast('Saved to your drills. Change anything you like.')};
+
+/* ---------- Preferences ---------- */
+function renderPrefs(){$('pf').innerHTML=`<h3>Sound and voice</h3>
+  <button class="tog" data-pf="sound" aria-pressed="${!!S.sound}"><span class="sw"></span>Beeps</button>
+  <button class="tog" data-pf="voice" aria-pressed="${!!S.voice}"><span class="sw"></span>Voice coach (calls rounds, rests, colours and times)</button>
+  <h3 style="margin-top:8px">Pods</h3>
+  <p class="muted">Brightness and colour tuning are in Pod settings.</p><button class="btn small" data-go="pods">Open pod settings</button>
+  <h3 style="margin-top:8px">Screen</h3><p class="muted">The screen stays on during training, where the phone allows it.</p>`}
+$('pf').onclick=e=>{const b=e.target.closest('[data-pf]');if(!b)return;S[b.dataset.pf]=!S[b.dataset.pf];save();renderPrefs();if(b.dataset.pf==='voice'&&S.voice)say('Voice coach on')};
+
+/* ---------- Clients ---------- */
+function renderClients(){
+  if(!client(S.sel.view))S.sel.view=S.clients[0]?.id;
+  $('c-list').innerHTML=S.clients.map(c=>{const n=S.history.filter(h=>h.client===c.id).length;return `<button class="item" data-id="${esc(c.id)}" aria-current="${c.id===S.sel.view}"><b>${esc(c.name)}</b><small>${n} session${n===1?'':'s'} logged</small></button>`}).join('')||'<p class="muted">No clients yet.</p>';
+  const c=client(S.sel.view);
+  if(!c){$('c-detail').innerHTML='<p class="muted">Add a client to track their results.</p>';return}
+  const h=S.history.filter(x=>x.client===c.id).sort((a,b)=>a.date<b.date?-1:1);
+  const names=[...new Set(h.map(x=>x.session))];
+  const val=x=>x.kind==='time'||x.kind==='level'?x.score:x.avg,lab=x=>x.kind==='time'?(x.score/1000).toFixed(2)+' s':x.kind==='level'?x.result.replace('Level ','L'):x.avg+' ms';
+  const trend=names.map(n=>{const rows=h.filter(x=>x.session===n&&val(x));if(!rows.length)return'';const mx=Math.max(...rows.map(val)),up=rows[0].kind==='level';
+    const first=val(rows[0]),last=val(rows[rows.length-1]),ch0=rows.length>1?Math.round((last-first)/first*100):null,ch=ch0==null?null:up?-ch0:ch0;
+    return `<div><div class="row" style="justify-content:space-between;margin:10px 0 6px"><b>${esc(n)}</b>${ch==null?'<span class="muted">one session so far</span>':ch<=0?(up?`<span class="badge">Up ${-ch0>0?'':''}from ${esc(rows[0].result)}</span>`:`<span class="badge">${-ch}% faster</span>`):(up?'<span class="muted">Lower than first</span>':`<span class="muted">${ch}% slower</span>`)}</div><div class="bars">${rows.map(r=>`<span class="muted">${esc(r.date.slice(5))}</span><div class="bar" style="width:${val(r)/mx*100}%"></div><span class="num">${lab(r)}</span>`).join('')}</div></div>`}).join('');
+  const best=h.filter(x=>x.best).reduce((a,x)=>Math.min(a,x.best),Infinity);
+  $('c-detail').innerHTML=`<div class="row" style="justify-content:space-between"><h2>${esc(c.name)}</h2><span class="row"><button class="btn small go" data-act="train">Train now</button><button class="btn small ghost" data-act="del">Delete</button></span></div>
+    <div class="facts"><div class="fact"><small>Sessions</small><b>${h.length}</b></div><div class="fact"><small>Fastest hit</small><b>${isFinite(best)?best+' ms':'–'}</b></div><div class="fact"><small>Last trained</small><b>${h.length?esc(h[h.length-1].date.slice(5)):'–'}</b></div></div>
+    ${h.length?`<div><h3>Progress</h3><p class="note">Reaction drills and timed tests: shorter bars are faster. Beep test: longer is better.</p>${trend}</div>
+    <div class="scroll"><table><thead><tr><th>Date</th><th>Drill</th><th class="n">Result</th><th class="n">Avg</th><th class="n">Best</th><th class="n">Miss</th><th></th></tr></thead><tbody>${h.slice().reverse().map(r=>`<tr><td>${esc(r.date.slice(5))}</td><td>${esc(r.session)}</td><td class="n">${esc(scoreText({kind:'hits',...r}))}</td><td class="n">${ms(r.avg)}</td><td class="n">${ms(r.best)}</td><td class="n">${r.miss}</td><td><button class="btn small ghost" data-rm="${S.history.indexOf(r)}" aria-label="Remove entry">Remove</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No sessions logged yet. Pick this client before starting a drill.</p>'}`;
+}
+$('c-list').onclick=e=>{const b=e.target.closest('.item');if(b){S.sel.view=b.dataset.id;save();renderClients()}};
+$('c-form').onsubmit=e=>{e.preventDefault();const n=$('c-name').value.trim();if(!n)return;const c={id:uid(),name:n};S.clients.push(c);S.sel.view=c.id;$('c-name').value='';save();renderClients();toast(`${n} added`)};
+$('c-detail').onclick=e=>{const t=e.target.dataset,c=client(S.sel.view);
+  if(t.act==='train'){S.sel.client=c.id;save();show('home');toast(`Pick a drill for ${c.name}`)}
+  if(t.act==='del'){const idx=S.clients.indexOf(c),hist=S.history.filter(h=>h.client===c.id);S.clients.splice(idx,1);S.history=S.history.filter(h=>h.client!==c.id);save();renderClients();toast(`Deleted ${c.name}`,()=>{S.clients.splice(idx,0,c);S.history.push(...hist);S.sel.view=c.id;save();renderClients()})}
+  if(t.rm!=null){const i=+t.rm,r=S.history[i];S.history.splice(i,1);save();renderClients();toast('Entry removed',()=>{S.history.splice(i,0,r);save();renderClients()})}};
+$('b-copy').onclick=async()=>{const txt=JSON.stringify(S);try{await navigator.clipboard.writeText(txt);toast('Backup copied')}catch(e){$('b-text').value=txt;$('b-text').select();toast('Copy blocked: the backup is in the box, copy it by hand')}};
+$('b-restore').onclick=()=>{try{const d=JSON.parse($('b-text').value);if(!Array.isArray(d.sessions)||!Array.isArray(d.clients))throw 0;const old=S;S={...SAMPLE,...d,sel:{...SAMPLE.sel,...d.sel}};S.history=S.history||[];S.podOrder=old.podOrder;save();renderClients();toast('Data restored',()=>{S=old;save();renderClients()})}catch(e){toast("That text isn't a Pod Coach backup")}};
+
+$('dl').onclick=async()=>{const m=$('dl-msg');m.textContent='Preparing…';
+  try{const dl=await window.claude?.use?.('downloads');if(!dl){$('dl').hidden=true;m.textContent='You already have the file version open.';return}
+    let html;try{const r=await fetch('index.html');if(!r.ok)throw 0;html=await r.text()}catch(e){html='<!DOCTYPE html>\n'+document.documentElement.outerHTML}
+    await dl.save({filename:'pod-coach.html',data:html});m.textContent='Saved as pod-coach.html. Open it from your Downloads in Chrome.'}
+  catch(e){m.textContent='Download was cancelled or blocked.'}};
+if(!window.claude)$('dl-box').hidden=true;
+/* installable web app: newest version on every open, works offline */
+if(!window.claude&&(location.protocol==='https:'||location.hostname==='localhost')&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+let instEv=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;$('install-b').hidden=false});
+$('install-b').onclick=async()=>{if(!instEv)return;instEv.prompt();const r=await instEv.userChoice;instEv=null;$('install-b').hidden=true;if(r.outcome==='accepted')toast('Installed! Open Pod Coach from your home screen.')};
+addEventListener('appinstalled',()=>{$('install-b').hidden=true});
+renderPill();show('home',false);
+if(!window.claude&&navigator.bluetooth?.getDevices)setTimeout(()=>connectAll(true),500);
+}
+</script>
+</body>
+</html>
