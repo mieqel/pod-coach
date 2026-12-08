@@ -694,6 +694,8 @@ async function btSetup(device,quiet){
     dev.cc=await (await gatt.getPrimaryService(U.csvc)).getCharacteristic(U.col);
     const tc=await (await gatt.getPrimaryService(U.tsvc)).getCharacteristic(U.tap);
     if(!dev.onTap)dev.onTap=e=>{const v=new Uint8Array(e.target.value.buffer);dev.lastK=null;dev.last=toHex(v);const j=S.podOrder.indexOf(device.id),i=R&&R.map?R.map.indexOf(j):j;if(!R)flashSlot(j);
+      if(!R&&cur==='pods'){dev.tapN=(dev.tapN||0)+1;const el=$('tn-'+j);if(el)el.textContent=dev.tapN+(dev.tapN===1?' tap':' taps')+' received';blog('tap pod '+(j+1)+' code '+toHex(v));
+        btWrite(dev,colorBytes(COLORS.Green));clearTimeout(dev.ttT);dev.ttT=setTimeout(()=>btWrite(dev,colorBytes(null)),250)}
       const msv=(v[1]|(v[2]<<8)|(v[3]<<16)|(v[4]<<24))>>>0;
       if(R&&(R.phase==='work'||R.phase==='arm'))hit(i,(v[0]===0x21||v[0]===0x25)?msv:0);
       else if(!R)flashCard(i)};
@@ -733,10 +735,11 @@ function renderPodsList(askMfr){if($('v-pods').hidden&&!askMfr&&!pendingDev){ret
   const n=S.podOrder.length,on=podCount();$('pods-sum').textContent=n?`${on} of ${n} connected`:'';
   let h=S.podOrder.map((id,i)=>{const d=DEVS.get(id),c=!!podDev(i),b=busy.has(id);
     return `<div class="podcard" id="pc-${i}"><div class="podnum ${b?'busy':c?'on':''}">${i+1}</div>
-      <div class="row" style="justify-content:space-between"><div><b>Pod ${i+1}</b><div class="muted">${b?'Connecting…':c?'Connected'+(d.bat!=null?` · battery ${d.bat}%`:''):'Off'}</div>${c&&d.bat!=null?`<div class="batt"><i style="width:${d.bat}%;${d.bat<20?'background:var(--bad)':''}"></i></div>`:''}</div>
+      <div class="row" style="justify-content:space-between"><div><b>Pod ${i+1}</b><div class="muted">${b?'Connecting…':c?'Connected'+(d.bat!=null?` · battery ${d.bat}%`:''):'Off'}</div>${c?`<div class="muted" id="tn-${i}" style="color:var(--act)">${d.tapN?d.tapN+(d.tapN===1?' tap':' taps')+' received':''}</div>`:''}${c&&d.bat!=null?`<div class="batt"><i style="width:${d.bat}%;${d.bat<20?'background:var(--bad)':''}"></i></div>`:''}</div>
       ${b?'':c?`<button class="btn small" data-dis="${i}">Turn off</button>`:`<button class="btn small go" data-con="${i}">Connect</button>`}</div>
       <div class="row" style="grid-column:2;gap:6px">${c?`<button class="btn small" data-test="${i}">Flash</button>`:''}${i>0?`<button class="btn small ghost" data-up="${i}">Move up</button>`:''}${!c&&!b?`<button class="btn small ghost" data-forget="${i}">Remove</button>`:''}</div></div>`}).join('');
   if(pendingDev||askMfr)h+=`<div class="panel stack"><b>One more step for this pod</b><span class="muted">Chrome couldn't read the pod's broadcast. Reason: ${esc(mfrWhy||'unknown')}. Make sure the pod is on and not connected to another app, then try again. Or paste its manufacturer data from nRF Connect, copied fresh:</span><input type="text" id="mfr-in" placeholder="e.g. 0x5A01DEADBEEF"><button class="btn go small" id="mfr-go">Connect with this</button></div>`;
+  if(on)h=`<div class="panel muted" style="font-size:15px"><b style="color:var(--ink)">Tap test:</b> tap any connected pod. If the app gets the tap, the pod flashes green and its count below goes up. No flash = the tap didn't reach the phone.</div>`+h;
   $('bt-list').innerHTML=h||'<div class="panel muted">No pods yet. Switch one on and press + Add a pod. After that, Connect all brings them all back in one go.</div>';
 }
 $('bt-list').onclick=e=>{const t=e.target.dataset;
@@ -895,8 +898,8 @@ function fire(){
     R.last=i;const target=!(s.mode==='gonogo'&&Math.random()*100<s.dpct);
     if(target)light(i,COLORS[pickCol(i)],'go');else{const dc=s.dcolors.filter(c=>!s.colors.includes(c));light(i,COLORS[dc.length?dc[rnd(dc.length)]:(s.colors.includes('Red')?'Blue':'Red')],'no');if(!(s.timeout>0))R.tm[-1]=setTimeout(()=>{if(!working())return;for(const [j] of [...R.lit])unlight(j);next()},1500)}}
   if(s.timeout>0)R.tm[-1]=setTimeout(()=>{if(!working())return;
-    let anyGo=false;for(const [i,e] of [...R.lit]){if(e.t==='go')anyGo=true;unlight(i)}
-    if(anyGo)R.miss++;stats();next()},s.timeout);
+    let anyGo=false;const gone=[];for(const [i,e] of [...R.lit]){if(e.t==='go'){anyGo=true;gone.push(i)}unlight(i)}
+    if(anyGo){R.miss++;R.late={ids:gone,t:performance.now()}}stats();next()},s.timeout);
 }
 function lightPlayer(p){
   clearTimeout(R.ptm[p]);if(!working())return;const s=R.s;
@@ -904,7 +907,7 @@ function lightPlayer(p){
     const free=[...Array(s.pods).keys()].filter(i=>!R.lit.has(i));
     if(!free.length){R.ptm[p]=setTimeout(()=>lightPlayer(p),150);return}
     const i=free[rnd(free.length)];beep(700+p*150,.08);light(i,COLORS[pcol(s,p)],'p',p);
-    if(s.timeout>0)R.tm[i]=setTimeout(()=>{if(!working()||R.lit.get(i)?.p!==p)return;unlight(i);R.ph[p].miss++;R.miss++;stats();lightPlayer(p)},s.timeout)},delay(s));
+    if(s.timeout>0)R.tm[i]=setTimeout(()=>{if(!working()||R.lit.get(i)?.p!==p)return;unlight(i);R.ph[p].miss++;R.miss++;R.late={ids:[i],t:performance.now(),p};stats();lightPlayer(p)},s.timeout)},delay(s));
 }
 function showPattern(){
   if(!working())return;const s=R.s,n=s.pods,len=R.memLen,pat=[];
@@ -946,7 +949,10 @@ function hit(i,podMs){
   if(R.phase!=='work')return;
   if(s.mode==='beep'){const e=R.lit.get(i);if(!e)return;unlight(i);R.shHit=true;R.miss2=0;R.done=[R.lv,R.sh+1];counted(podMs>0&&podMs<60000?podMs:now-e.at);stats();return}
   if(s.mode==='memory'){memTap(i);return stats()}
-  const e=R.lit.get(i);if(!e)return;
+  const e=R.lit.get(i);if(!e){const L=R.late;  // a tap that arrives just after the light timed out still counts
+    if(L&&L.ids.includes(i)&&now-L.t<300){L.ids=L.ids.filter(x=>x!==i);R.miss=Math.max(0,R.miss-1);R.lateSaved=(R.lateSaved||0)+1;
+      if(L.p!=null){const pl=R.ph[L.p];pl.miss=Math.max(0,pl.miss-1);pl.hits++;pl.rts.push(s.timeout)}counted(s.timeout);stats()}
+    return}
   const rt=podMs>0&&podMs<60000?podMs:now-e.at;
   if(e.t==='p'){unlight(i);const pl=R.ph[e.p];pl.hits++;pl.rts.push(rt);if(!counted(rt))lightPlayer(e.p)}
   else if(s.mode==='clearall'){unlight(i);if(!R.lit.size){clearTimeout(R.tm[-1]);if(!counted(now-R.litAt))next()}}
