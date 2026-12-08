@@ -448,9 +448,10 @@ const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMon
 const fmt=s=>{s=Math.max(0,Math.ceil(s));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`};
 const ms=v=>v==null||isNaN(v)?'–':Math.round(v)+'';
 const secs=v=>{v=+(v/1000).toFixed(2);return v+' s'};
-const DEF={steps:null,random:0,dist:20,strike:2,startLevel:1,pods:4,rounds:3,work:30,rest:30,ready:3,dmin:500,dmax:1500,timeout:2000,color:'Blue',dcolor:'Red',dpct:30,endHits:0,players:2,lit:3,memStart:3};
+const DEF={steps:null,random:0,dist:20,strike:2,startLevel:1,pods:4,rounds:3,work:30,rest:30,ready:3,dmin:500,dmax:1500,timeout:2000,color:'Blue',dcolor:'Red',dpct:30,endHits:0,players:2,lit:0,memStart:3};
+const litN=(s,n)=>s.lit>0?Math.min(Math.max(2,s.lit),n):n;
 const EXTRA=[
-  {id:'s5',name:'Find the green',mode:'find',pods:4,lit:3,rounds:3,work:30,rest:30,dmin:400,dmax:1200,timeout:2500,color:'Green',dcolor:'Red',dpct:30,endHits:0},
+  {id:'s5',name:'Find the green',mode:'find',pods:4,lit:0,rounds:3,work:30,rest:30,dmin:400,dmax:1200,timeout:2500,color:'Green',dcolor:'Red',dpct:30,endHits:0},
   {id:'s6',name:'Home base shuttle',mode:'home',pods:4,rounds:4,work:30,rest:30,dmin:0,dmax:300,timeout:0,color:'Cyan',dcolor:'Red',dpct:30,endHits:0},
   {id:'s7',name:'Two-player race',mode:'multi',pods:4,players:2,rounds:3,work:30,rest:30,dmin:300,dmax:900,timeout:3000,color:'Red',dcolor:'Red',dpct:30,endHits:0},
   {id:'s8',name:'Memory pattern',mode:'memory',pods:4,memStart:3,rounds:2,work:60,rest:30,dmin:600,dmax:600,timeout:0,color:'Yellow',dcolor:'Red',dpct:30,endHits:0}];
@@ -525,6 +526,7 @@ if(!S.v2){S.v2=1;for(const x of EXTRA)if(!S.sessions.some(y=>y.id===x.id))S.sess
 if(!Array.isArray(S.podOrder))S.podOrder=[];
 if(!S.v3){S.v3=1;S.sound=true;S.voice=false}
 S.sessions.forEach(heal);
+if(!S.v4){S.v4=1;const f=S.sessions.find(x=>x.id==='s5');if(f&&f.lit===3)f.lit=0}
 for(const s of S.sessions)for(const k in DEF)if(s[k]==null)s[k]=DEF[k];
 for(const s of S.sessions){if(!Array.isArray(s.colors)||!s.colors.length)s.colors=[s.color];if(!s.cmode)s.cmode='one';if(!Array.isArray(s.dcolors)||!s.dcolors.length)s.dcolors=[s.dcolor];if(!Array.isArray(s.pcolors))s.pcolors=PCOL.slice();s.color=s.colors[0]}
 const CMODES={random:'Random',cycle:'In order',pod:'One per pod',round:'Change each round'};
@@ -887,7 +889,7 @@ function fire(){
   if(!working())return;const s=R.s,n=s.pods;R.litAt=performance.now();beep();
   if(s.mode==='clearall'){for(let i=0;i<n;i++)light(i,COLORS[pickCol(i)],'go')}
   else if(s.mode==='find'){
-    const k=Math.min(Math.max(2,s.lit||3),n),pick=[...Array(n).keys()].sort(()=>Math.random()-.5).slice(0,k);
+    const k=litN(s,n),pick=[...Array(n).keys()].sort(()=>Math.random()-.5).slice(0,k);
     const tc=pickCol(pick[0]),decoys=Object.keys(COLORS).filter(c=>c!==tc&&c!=='White').sort(()=>Math.random()-.5);
     if(s.colors.length>1&&tc!==R.tcol){R.tcol=tc;showTarget(tc);say(tc)}
     pick.forEach((i,j)=>j===0?light(i,COLORS[tc],'go'):light(i,COLORS[decoys[(j-1)%decoys.length]],'no'))}
@@ -1101,6 +1103,7 @@ function renderEdit(){
   }
   h+=`</div>  <div class="panel sec"><h3>Timing</h3>
    ${field('Number of pods','',stepper('pods',s.pods,m==='multi'?(s.players||2):1,12,1))}
+   ${m==='find'?field('Pods lit at once','All = every pod lights up, one is the right colour',seg('lit',[[0,'All'],...[2,3,4,5].filter(x=>x<s.pods).map(x=>[x,String(x)])],s.lit>0&&s.lit<s.pods?s.lit:0)):''}
    ${field('Rounds','',stepper('rounds',s.rounds,1,20,1))}
    ${field('Round length','How long each round lasts',stepper('work',s.work,5,600,5,'s'))}
    ${field('Rest between rounds','',stepper('rest',s.rest,0,600,5,'s'))}
@@ -1170,7 +1173,7 @@ $('ed').addEventListener('click',e=>{const s=sess(S.sel.session),t=e.target.clos
   if(d.sdel!=null){s.steps.splice(+d.sdel,1);save();renderEdit()}
   if(d.sadd){const l=s.steps[s.steps.length-1];s.steps.push({p:(l.p+1)%s.pods,c:'Red'});save();renderEdit()}
   if(d.set==='sorder'){s.random=d.v==='rand'?(s.random||20):0;save();renderEdit()}});
-function fix(s){if(s.mode==='steps'&&Array.isArray(s.steps))s.steps.forEach(x=>{if(x.p>=s.pods)x.p=s.pods-1});if(s.dmax<s.dmin)s.dmax=s.dmin;if(s.mode==='multi'&&s.pods<(s.players||2))s.pods=s.players||2;if(s.mode==='find'&&(s.lit||3)>s.pods)s.lit=Math.max(2,s.pods);save();renderEdit()}
+function fix(s){if(s.mode==='steps'&&Array.isArray(s.steps))s.steps.forEach(x=>{if(x.p>=s.pods)x.p=s.pods-1});if(s.dmax<s.dmin)s.dmax=s.dmin;if(s.mode==='multi'&&s.pods<(s.players||2))s.pods=s.players||2;if(s.mode==='find'&&s.lit>=s.pods)s.lit=0;save();renderEdit()}
 function setStep(el,v){const s=sess(S.sel.session),d=el.dataset,sc=+d.scale,st=+d.st;
   v=Math.round(v/st)*st;v=Math.min(+d.max,Math.max(+d.min,v));v=+(v*sc).toFixed(3);s[d.k]=v;
   if(d.k==='dmin'&&s.mode==='memory')s.dmax=v;
@@ -1186,6 +1189,7 @@ $('ed').addEventListener('click',e=>{const s=sess(S.sel.session);
   else if(k==='colors'){const has=s.colors.includes(v);if(has&&s.colors.length===1)return toast('Keep at least one colour');s.colors=has?s.colors.filter(c=>c!==v):[...s.colors,v];afterCols(s)}
   else if(k==='preset'){let c=PRESETS[v].slice();if(s.mode==='gonogo'){c=c.filter(x=>!s.dcolors.includes(x));if(!c.length)return toast('Those are all don\'t-hit colours')}s.colors=c;if(s.cmode==='one')s.cmode='random';afterCols(s)}
   else if(k==='dcolors'){const has=s.dcolors.includes(v);if(has&&s.dcolors.length===1)return toast('Keep at least one don\'t-hit colour');s.dcolors=has?s.dcolors.filter(c=>c!==v):[...s.dcolors,v]}
+  else if(k==='lit')s.lit=+v;
   else if(k==='pcol'){const p=+t.dataset.p,o=s.pcolors.indexOf(v);if(o>=0&&o!==p)s.pcolors[o]=s.pcolors[p];s.pcolors[p]=v}
   else s[k]=v;
   fix(s)});
@@ -1261,7 +1265,7 @@ function drillArt(s,noTap){const n=Math.max(1,Math.min(12,s.pods|0)),m=s.mode,C=
   else if(m==='home'){t.layout=[[80,88],...(n>1?arcLay(n-1).map(([x,y])=>[x,y-26]):[])];t.steps=n>2?[{p:0,c:C[0]},{p:1,c:C[0]},{p:0,c:C[0]},{p:n-1,c:C[0]}]:n>1?[{p:0,c:C[0]},{p:1,c:C[0]}]:[];t.mark[0]='HOME'}
   else if(m==='clearall'){all.forEach(i=>t.pc[i]=C[i%C.length]);t.mark[0]='HIT ALL'}
   else if(m==='gonogo'){const a=Math.min(1,n-1),b=n>2?n-1:-1,dc=(s.dcolors||['Red'])[0];only([a,b].filter(i=>i>=0));t.pc[a]=C[0];t.mark[a]='HIT';if(b>=0){t.pc[b]=dc;t.mark[b]='AVOID'}}
-  else if(m==='find'){const k=Math.min(Math.max(2,s.lit||3),n),on=all.slice(0,k).map(i=>Math.round(i*(n-1)/Math.max(1,k-1)));const dec=Object.keys(COLORS).filter(c=>c!==C[0]&&c!=='White');
+  else if(m==='find'){const k=litN(s,n),on=all.slice(0,k).map(i=>Math.round(i*(n-1)/Math.max(1,k-1)));const dec=Object.keys(COLORS).filter(c=>c!==C[0]&&c!=='White');
     only(on);on.forEach((i,j)=>{t.pc[i]=j===1||k<2?C[0]:dec[j%dec.length]});t.mark[on[k<2?0:1]]='FIND '+C[0].toUpperCase()}
   else if(m==='memory'){const len=Math.min(n,Math.max(2,s.memStart||3)),seq=[];for(let k=0;seq.length<len;k++){const i=(k*2+1)%n;if(!seq.includes(i))seq.push(i);else seq.push(all.find(j=>!seq.includes(j)))}
     only(seq);t.steps=seq.map(i=>({p:i,c:s.cmode==='pod'?C[i%C.length]:C[0]}));seq.forEach((i,k)=>t.mark[i]=String(k+1))}
@@ -1276,7 +1280,7 @@ function howTo(s){const n=s.pods,w=`${s.rounds} round${s.rounds>1?'s':''} of ${s
    home:['Put pod 1 in the middle: that is home.',`Place the other ${n-1} pods around it.`,'The lights go home, random pod, home, random pod… Hit each one and come back.',`Score: total hits over ${w}.`],
    clearall:[`Place ${n} pods around the client.`,'All pods light up at once.','Turn them all off as fast as possible; each full clear is one point.',`Score: clears and average time per clear over ${w}.`],
    gonogo:[`Place ${n} pods around the client.`,`Hit only ${C}. Leave ${D} alone: it goes off by itself.`,'Hitting the wrong colour counts as an error.',`Score: hits, misses and errors over ${w}.`],
-   find:[`Place ${n} pods around the client.`,`Several pods light up in different colours at the same time.`,`Find and hit the ${C} one; the others are decoys.`,`Score: hits and reaction time over ${w}.`],
+   find:[`Place ${n} pods around the client.`,litN(s,n)>=n?`All ${n} pods light up at once, each in a different colour.`:`${litN(s,n)} pods light up at once, each in a different colour.`,`Find and hit the ${C} one; the others are decoys.`,`Score: hits and reaction time over ${w}.`],
    memory:[`Place ${n} pods in a row or circle where the client can see them all.`,`Watch: the pods flash a pattern of ${s.memStart||3}${s.cmode==='pod'?', each pod in its own colour':''}.`,'Tap the same pods back in the same order. A tapped pod flashes white.','Right: all green and the next pattern is one longer. Wrong: all red, then a new pattern.',`Score: patterns completed and the longest pattern, over ${w}.`],
    multi:[`Place ${n} pods between ${s.players||2} players.`,'Each player has their own colour; their pods light at the same time.','Race to hit your colour; the next one lights straight away.',`Score: hits per player over ${w}.`],
    steps:[`Place ${n} pods as shown on the map.`,s.random>0?`${s.random} pods light in a random order, one after another.`:`Pods light in the order shown (${(s.steps||[]).length} steps).`,'Hit each one as fast as you can; the clock stops on the last hit.','Score: total time, with a time for every step.'],
