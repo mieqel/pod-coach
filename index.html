@@ -361,7 +361,7 @@ details summary{cursor:pointer;font-weight:600}
   <div class="tbody" id="ts-body"></div>
   <div class="stack" style="margin-top:16px">
     <div class="panel stack"><label class="lab" for="ts-client"><span id="ts-client-l">Station 1: who's testing?</span><select id="ts-client"></select></label></div>
-    <div class="panel stack" id="ts-client2w" hidden><label class="lab" for="ts-client2"><span>Player 2 (blue): who's testing?</span><select id="ts-client2"></select></label></div>
+    <div class="panel stack" id="ts-client2w" hidden><label class="lab" for="ts-client2"><span>Player 2 (blue): who's testing?</span><select id="ts-client2"></select></label><p class="note" id="ts-duel-warn" hidden></p></div>
     <div class="panel stack" id="ts-opt" hidden></div>
     <div class="panel stack" id="ts-pods"></div>
     <div class="panel stack" id="ts-place"></div>
@@ -844,7 +844,7 @@ function start(src,opt={}){
   for(let i=0;i<s.pods;i++)setPod(i,null);
   if(s.mode==='duel'){const per=Math.max(1,Math.floor(s.pods/2)),n=s.random||20,base=[];for(let k=0;k<n;k++){let q;do{q=rnd(per)}while(per>1&&q===base[k-1]);base.push(q)}
     R.dp=[0,1].map(p=>({steps:base.map(q=>p*per+q),si:0,prevT:0,splits:[],done:null,err:0}));R.clients=[R.client,opt.client2||''];
-    const nm=R.clients.map((id,p)=>client(id)?.name||pcol(s,p));R.dpNames=nm}
+    const nm=R.clients.map((id,p)=>client(id)?.name||pcol(s,p));if(nm[0]===nm[1])nm.forEach((x,p)=>{if(x!==pcol(s,p))nm[p]=x+' ('+pcol(s,p).toLowerCase()+')'});R.dpNames=nm}
   if(s.mode==='steps'){if(s.random>0||!s.steps?.length){const n=s.random||10,st=[];for(let k=0;k<n;k++){let p;do{p=rnd(s.pods)}while(s.pods>1&&p===st[k-1]?.p);st.push({p,c:null})}R.steps=st}else R.steps=s.steps.filter(x=>x.p<s.pods)}
   $('run-name').textContent=s.name;$('run-who').textContent=s.mode==='duel'?R.dpNames.join(' vs '):client(R.client)?.name||'No client';
   $('st-hits-l').textContent=s.mode==='memory'?'Patterns':s.mode==='steps'?'Step':s.mode==='duel'?'Lights hit':s.mode==='beep'?'Shuttles':'Hits';
@@ -1035,7 +1035,7 @@ function finish(done){
 function duelFinish(done){const s=R.s,n=R.dp[0].steps.length,saved=[];
   const pl=R.dp.map((d,p)=>({p,col:pcol(s,p),name:R.dpNames[p],c:client(R.clients[p]),t:d.done,si:d.si,sp:d.splits}));
   for(const x of pl)if(x.c&&x.t!=null){const prev=S.history.filter(h=>h.client===x.c.id&&h.test===R.testId&&h.score!=null);x.pb=!prev.length||prev.every(h=>x.t<h.score);
-    S.history.push({client:x.c.id,session:s.name,date:today(),kind:'time',hits:x.si,miss:0,err:0,avg:null,best:null,rounds:[x.si],score:Math.round(x.t),splits:x.sp.map(Math.round),result:(x.t/1000).toFixed(2)+' s',test:R.testId});saved.push(x.c.name)}
+    S.history.push({client:x.c.id,session:s.name,date:today(),kind:'time',hits:x.si,miss:0,err:0,avg:null,best:null,rounds:[x.si],score:Math.round(x.t),splits:x.sp.map(Math.round),result:(x.t/1000).toFixed(2)+' s',test:R.testId});if(!saved.includes(x.c.name))saved.push(x.c.name)}
   if(saved.length)save();
   const order=pl.slice().sort((a,b)=>(a.t??1e9)-(b.t??1e9)||b.si-a.si),w=order[0],l=order[1];
   const tie=w.t!=null&&l.t!=null&&Math.round(w.t/10)===Math.round(l.t/10);
@@ -1354,13 +1354,16 @@ function renderTest(){const t=test(S.sel.test);if(!t)return show('tests');const 
   $('ts-client').innerHTML='<option value="">No client (don\'t save)</option>'+S.clients.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
   $('ts-client').value=client(S.sel.client)?S.sel.client:'';
   const duel=t.mode==='duel';$('ts-client-l').textContent=duel?'Player 1 (red): who\'s testing?':'Station 1: who\'s testing?';$('ts-client2w').hidden=!duel;$('ts-copy').hidden=duel;
-  if(duel){$('ts-client2').innerHTML=$('ts-client').innerHTML;$('ts-client2').value=client(S.sel.client2)?S.sel.client2:''}
+  if(duel){$('ts-client2').innerHTML=$('ts-client').innerHTML;$('ts-client2').value=client(S.sel.client2)?S.sel.client2:'';duelWarn(t)}
   $('ts-hit').hidden=t.mode!=='steps';$('ts-hit').nextElementSibling.hidden=t.mode!=='steps';
   const rows=S.history.filter(x=>x.test===t.id&&(x.variant||'')===(t.vkey||'')&&(x.score!=null||t.kind==='hits'));const best={};
   for(const r of rows){const k=r.client,b=best[k];const v=t.kind==='hits'?r.hits:r.score;if(!b||(t.kind==='time'?v<b.v:v>b.v))best[k]={v,r}}
   const lb=Object.values(best).sort((a,b)=>t.kind==='time'?a.v-b.v:b.v-a.v);
   $('ts-board').innerHTML=`<h3>Leaderboard${t.vkey?' <small class="muted">· your version</small>':''}</h3>${lb.length?`<div class="lb">${lb.slice(0,10).map((x,k)=>`<span class="r">${k+1}</span><span>${esc(client(x.r.client)?.name||'Removed client')}<br><small class="muted">${esc(x.r.date)}</small></span><b>${esc(scoreText(x.r))}</b>`).join('')}</div>`:'<p class="muted">No results yet. Pick a client and run the test; each client\'s best shows here.</p>'}`;
   renderTopt(t);renderPodStrip();renderPlace()}
+function duelWarn(t){const el=$('ts-duel-warn');if(!el)return;const m=S.podOrder.length?placeMap(t):[],per=t.pods/2,real=[0,1].map(p=>m.slice(p*per,p*per+per).filter(j=>j>=0).length);
+  if(!S.podOrder.length||real.every(r=>r===per)){el.hidden=true;return}el.hidden=false;
+  el.innerHTML=`⚠️ Not a fair race yet: player 1 has ${real[0]} of ${per} real pods, player 2 has ${real[1]} of ${per}. The rest only show on the phone screen. Add all ${t.pods} pods in the Pods tab and place them on the map below.`}
 function renderTopt(t){const el=$('ts-opt');if(!TOPT[t.id]){el.hidden=true;return}el.hidden=false;
   const o={...topDef(TESTS.find(x=>x.id===t.id)),...(S.topt?.[t.id]||{})},sg=(k,opts)=>`<div class="seg seg2">${opts.map(([v,l])=>`<button type="button" data-o="${k}" data-v="${v}" aria-pressed="${String(o[k])===String(v)}">${l}</button>`).join('')}</div>`;
   const sw=(k,skip)=>`<div class="swatch">${Object.keys(COLORS).filter(c=>c!==skip).map(c=>`<button type="button" data-o="${k}" data-v="${c}" aria-pressed="${o[k]===c}" aria-label="${c}" title="${c}" style="--c:${COLORS[c]}"></button>`).join('')}</div>`;
@@ -1384,7 +1387,7 @@ function placeMap(t){S.place=S.place||{};let m=S.place[t.id];const n=t.layout.le
   if(!Array.isArray(m)||m.length!==n)m=Array.from({length:n},(_,i)=>i<S.podOrder.length?i:-1);
   m=m.map(j=>j<S.podOrder.length?j:-1);S.place[t.id]=m;return m}
 const spotCol=(t,i)=>{if(t.pc&&t.pc[i])return t.pc[i];const st=(t.steps||[]).map(a=>Array.isArray(a)?a:[a.p,a.c]).find(a=>a[0]===i);return st?st[1]:(t.colors||['Cyan'])[0]};
-function renderPlace(){const t=placeT(),el=placeEl();if(!t||!el)return;const what=cur==='test'?'test':'drill';const m=S.podOrder.length,map=placeMap(t);
+function renderPlace(){const t=placeT(),el=placeEl();if(!t||!el)return;if(cur==='test'&&t.mode==='duel')duelWarn(t);const what=cur==='test'?'test':'drill';const m=S.podOrder.length,map=placeMap(t);
   el.innerHTML=`<div class="row" style="justify-content:space-between"><h3>Place your pods</h3>${m?'<button class="btn small" id="pl-light">Light them up</button>':''}</div>
   <p class="muted">${m?'Drag each of your pods onto its spot, or tap a pod and then a spot. <b>Light them up</b> lights each real pod in its spot\'s colour so you can carry it to the right place.':'Add your real pods in the Pods tab, then come back to place them. The map shows where each spot is.'}</p>
   <div class="pmap" id="pmap">${art(t)}${t.layout.map(([x,y],i)=>`<button class="slot" data-slot="${i}" style="left:${x/1.6}%;top:${y}%" aria-label="Spot ${i+1}">${map[i]>=0?`<span class="chipp" data-real="${map[i]}" style="--c:${COLORS[spotCol(t,i)]};--d:${podDev(map[i])?'#2ee66b':'#666'}"><i></i>Pod ${map[i]+1}</span>`:`<span class="empty">${m?'Drop a pod':'Spot '+(i+1)}</span>`}</button>`).join('')}</div>
