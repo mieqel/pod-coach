@@ -360,7 +360,8 @@ details summary{cursor:pointer;font-weight:600}
   <div class="thero" id="ts-art"></div>
   <div class="tbody" id="ts-body"></div>
   <div class="stack" style="margin-top:16px">
-    <div class="panel stack"><label class="lab" for="ts-client">Station 1: who's testing?<select id="ts-client"></select></label></div>
+    <div class="panel stack"><label class="lab" for="ts-client"><span id="ts-client-l">Station 1: who's testing?</span><select id="ts-client"></select></label></div>
+    <div class="panel stack" id="ts-client2w" hidden><label class="lab" for="ts-client2"><span>Player 2 (blue): who's testing?</span><select id="ts-client2"></select></label></div>
     <div class="panel stack" id="ts-opt" hidden></div>
     <div class="panel stack" id="ts-pods"></div>
     <div class="panel stack" id="ts-place"></div>
@@ -438,7 +439,7 @@ details summary{cursor:pointer;font-weight:600}
 const COLORS={Red:'#ff3b3b',Green:'#2ee66b',Blue:'#2f8bff',Yellow:'#ffd23a',Cyan:'#26e0ff',Magenta:'#ff3fd2',Orange:'#ff8a1f',White:'#ffffff'};
 const MODES={steps:'Step sequence',beep:'Beep test (levels)',random:'Random reaction',sequence:'Sequence',home:'Home base',clearall:'Clear all',gonogo:'Go / No-go',find:'Find the colour',memory:'Memory pattern',multi:'Players compete'};
 const CAT={steps:'Agility',beep:'Stamina',random:'Reaction',sequence:'Footwork',home:'Footwork',clearall:'Speed',gonogo:'Decision',find:'Decision',memory:'Memory',multi:'Compete'};
-const MCOL={steps:'#4f7dff',beep:'#ff5a6a',random:'#26e0ff',sequence:'#ffd23a',home:'#ff8a1f',clearall:'#ff3fd2',gonogo:'#2ee66b',find:'#7dff9e',memory:'#b38bff',multi:'#ff3b3b'};
+const MCOL={steps:'#4f7dff',beep:'#ff5a6a',random:'#26e0ff',sequence:'#ffd23a',home:'#ff8a1f',clearall:'#ff3fd2',gonogo:'#2ee66b',find:'#7dff9e',memory:'#b38bff',multi:'#ff3b3b',duel:'#ff3b3b'};
 const PCOL=['Red','Blue','Green','Yellow'];
 const HELP={steps:'Pods light in the exact order you set, each in its own colour. The clock runs until the last step is hit, with a time for every step.',beep:'Shuttle runs between 2 pods. A pod lights at the start of each shuttle; hit it before the next lights. Each level is faster. Ends after a set number of misses in a row.',random:'One pod lights at random. Hit it as fast as you can.',sequence:'Pods light in order 1, 2, 3… Good for footwork patterns.',home:'Alternates between pod 1 (home) and a random other pod. Great for shuttle runs.',clearall:'Every pod lights at once. Turn them all off as fast as possible; each full clear counts as one hit.',gonogo:'Hit the target colour only. Leave the other colour alone; it goes off by itself.',find:'Several pods light in different colours. Hit only the target colour; the rest are decoys.',memory:'Pods flash a pattern, then the client taps it back in order. The pattern grows by one each time.',multi:'Each player has a colour and their own pod lights at the same time. First to hit theirs scores.'};
 const $=id=>document.getElementById(id);
@@ -493,6 +494,10 @@ const TESTS=[
  {id:'t-box',name:'Box reaction test',kind:'time',ground:'gym',mode:'steps',random:20,pods:4,ready:3,colors:['Cyan'],layout:[[56,58],[104,58],[56,84],[104,84]],
   setup:'Place 4 pods in a square within arm\'s reach, on a table, the floor or a wall.',dtext:'About 60–80 cm apart.',
   obj:'20 pods light one at a time in random order. Hit each as fast as you can; your score is the total time.',goals:['Reaction','Hand speed']},
+ {id:'t-box2',name:'Box reaction · 2 players',kind:'time',ground:'gym',mode:'duel',random:20,pods:6,players:2,ready:3,colors:['Red'],
+  pc:{0:'Red',1:'Red',2:'Red',3:'Blue',4:'Blue',5:'Blue'},layout:[[22,60],[58,60],[40,86],[102,60],[138,60],[120,86]],
+  setup:'Two players side by side. Each gets 3 pods in a triangle within arm\'s reach: pods 1–3 are player 1 (red), pods 4–6 are player 2 (blue).',dtext:'About 60–80 cm between a player\'s pods. Keep the 2 triangles at least a step apart.',
+  obj:'Both players race through the same 20 lights, in the same order, on their own 3 pods. Fastest total time wins.',goals:['Reaction','Hand speed','Competition']},
  {id:'t-react30',name:'30-second reaction test',kind:'hits',ground:'gym',mode:'random',pods:6,work:30,rounds:1,timeout:0,dmin:0,dmax:0,ready:3,colors:['Cyan'],layout:[[28,82],[44,62],[66,52],[94,52],[116,62],[132,82]],
   setup:'Place 6 pods in a half circle around the athlete, 1 to 2 steps away.',dtext:'1–2 steps from the centre.',obj:'Pods light at random, one at a time. Hit as many as you can in 30 seconds.',goals:['Reaction','Footwork']},
  {id:'t-plank',name:'Plank and reach test',kind:'hits',ground:'gym',mode:'sequence',pods:2,work:30,rounds:1,timeout:0,dmin:0,dmax:0,ready:5,colors:['Green'],layout:[[52,78],[108,78]],
@@ -832,14 +837,17 @@ function start(src,opt={}){
   try{history.pushState({v:'run'},'')}catch(e){}
   keepAwake(true);
   R=null;renderArena(s.pods,s.layout);
-  const np=s.mode==='multi'?Math.min(4,Math.max(2,s.players||2)):0;
+  const np=s.mode==='duel'?2:s.mode==='multi'?Math.min(4,Math.max(2,s.players||2)):0;
   const onHit=!!opt.onHit&&s.mode==='steps';const ready=onHit?0:Math.max(0,s.ready??3);
   R={s,round:1,phase:'ready',end:performance.now()+ready*1000,hits:0,miss:0,err:0,rts:[],rh:Array(s.rounds).fill(0),seq:-1,last:-1,lit:new Map(),tm:{},ptm:{},fx:[],roundHits:0,lastSec:null,
      ph:Array.from({length:np},()=>({hits:0,miss:0,rts:[]})),memLen:Math.max(2,s.memStart||3),mem:null,client:opt.client!==undefined?opt.client:S.sel.client,onHit,times:[],splits:[],testId:opt.testId,variant:opt.variant||'',map:opt.map||null};
   for(let i=0;i<s.pods;i++)setPod(i,null);
+  if(s.mode==='duel'){const per=Math.max(1,Math.floor(s.pods/2)),n=s.random||20,base=[];for(let k=0;k<n;k++){let q;do{q=rnd(per)}while(per>1&&q===base[k-1]);base.push(q)}
+    R.dp=[0,1].map(p=>({steps:base.map(q=>p*per+q),si:0,prevT:0,splits:[],done:null,err:0}));R.clients=[R.client,opt.client2||''];
+    const nm=R.clients.map((id,p)=>client(id)?.name||pcol(s,p));R.dpNames=nm}
   if(s.mode==='steps'){if(s.random>0||!s.steps?.length){const n=s.random||10,st=[];for(let k=0;k<n;k++){let p;do{p=rnd(s.pods)}while(s.pods>1&&p===st[k-1]?.p);st.push({p,c:null})}R.steps=st}else R.steps=s.steps.filter(x=>x.p<s.pods)}
-  $('run-name').textContent=s.name;$('run-who').textContent=client(R.client)?.name||'No client';
-  $('st-hits-l').textContent=s.mode==='memory'?'Patterns':s.mode==='steps'?'Step':s.mode==='beep'?'Shuttles':'Hits';
+  $('run-name').textContent=s.name;$('run-who').textContent=s.mode==='duel'?R.dpNames.join(' vs '):client(R.client)?.name||'No client';
+  $('st-hits-l').textContent=s.mode==='memory'?'Patterns':s.mode==='steps'?'Step':s.mode==='duel'?'Lights hit':s.mode==='beep'?'Shuttles':'Hits';
   $('st-avg').parentElement.querySelector('small').textContent=s.mode==='steps'?'Last split':'Avg ms';
   R.tcol=null;showTarget(null);
   if(s.mode==='gonogo')showTarget(s.colors.length>1?s.colors.join(' / '):s.colors[0],s.dcolors.filter(c=>!s.colors.includes(c)));
@@ -857,8 +865,8 @@ function later(fn,ms){const t=setTimeout(fn,ms);R.fx.push(t);return t}
 const working=()=>R&&R.phase==='work'&&performance.now()<R.end;
 function tick(){
   const now=performance.now(),left=(R.end-now)/1000,s=R.s,sec=Math.ceil(left);
-  const up=(s.mode==='steps'||s.mode==='beep')&&(R.phase==='work'||R.phase==='arm');
-  $('st-time').textContent=!up?fmt(left):R.phase==='arm'?'0.00':s.mode==='steps'?((now-R.t0)/1000).toFixed(2):fmt((now-R.t0)/1000);
+  const up=(s.mode==='steps'||s.mode==='beep'||s.mode==='duel')&&(R.phase==='work'||R.phase==='arm');
+  $('st-time').textContent=!up?fmt(left):R.phase==='arm'?'0.00':s.mode==='steps'||s.mode==='duel'?((now-R.t0)/1000).toFixed(2):fmt((now-R.t0)/1000);
   $('st-round').textContent=s.mode==='beep'&&R.lv?`${R.lv}.${R.sh+1}`:`${R.round}/${s.rounds}`;
   $('st-round').previousElementSibling.textContent=s.mode==='beep'?'Level':'Round';
   $('st-phase').textContent=R.phase==='arm'?'Hit to start':R.phase==='work'?'Go!':R.phase==='rest'?'Rest':'Get ready';
@@ -870,6 +878,7 @@ function tick(){
   if(left>0)return;
   if(R.phase==='ready'||R.phase==='rest'){if(R.phase==='rest')R.round++;R.roundHits=0;R.lastSec=null;banner('');
     if(s.mode==='steps'){R.si=0;R.splits=[];if(R.onHit){R.phase='arm';R.end=Infinity;lightStep();banner('Hit to start',spotName(R.steps[0].p));return}R.phase='work';R.end=Infinity;R.t0=R.prevT=now;beep(1200,.25);say('Go');lightStep();return}
+    if(s.mode==='duel'){R.phase='work';R.end=Infinity;R.t0=now;beep(1200,.25);say('Go');R.dp.forEach((d,p)=>{d.prevT=now;duelLight(p)});stats();return}
     if(s.mode==='beep'){R.phase='work';R.end=Infinity;beep(1200,.25);say('Level '+(s.startLevel||1));beepStart();return}
     R.phase='work';R.end=now+s.work*1000;beep(1200,.25);
     say(s.rounds>1?(R.round===s.rounds?'Last round. Go':`Round ${R.round}. Go`):'Go');
@@ -938,6 +947,12 @@ function stepHit(i,now){const e=R.lit.get(i);if(!e)return;unlight(i);
     if(R.round>=R.s.rounds)return later(()=>finish(true),900);
     R.phase='rest';R.lastSec=null;R.end=now+R.s.rest*1000;return}
   lightStep()}
+function duelLight(p){const d=R.dp[p];light(d.steps[d.si],COLORS[pcol(R.s,p)],'p',p);beep(900+p*250,.06)}
+function duelHit(i,now){const e=R.lit.get(i);if(!e||e.t!=='p')return;const d=R.dp[e.p];unlight(i);
+  d.splits.push(now-d.prevT);d.prevT=now;d.si++;R.hits++;R.rts.push(d.splits[d.splits.length-1]);
+  if(d.si>=d.steps.length){d.done=now-R.t0;beep(1400,.3);say(R.dpNames[e.p]+' done, '+(d.done/1000).toFixed(2));
+    if(R.dp.every(x=>x.done!=null))later(()=>finish(true),1200);return}
+  duelLight(e.p)}
 const SPL=[7,8,8,9,9,10,10,11,11,11,12,12,13,13,13,14,14,15,15,16,16],kmh=l=>8+.5*l;
 function beepStart(){const s=R.s;R.lv=Math.max(1,Math.min(21,s.startLevel||1));R.sh=0;R.miss2=0;R.bp=1;R.t0=performance.now();R.done=null;beepShuttle()}
 function beepShuttle(){if(!R||R.phase!=='work')return;const s=R.s,d=(s.dist||20)/(kmh(R.lv)/3.6)*1000,i=R.bp;R.bp=s.pods>1?1-R.bp:0;
@@ -951,6 +966,7 @@ function hit(i,podMs){
   const lt=R.lastTap;if(lt&&lt.i===i&&now-lt.t<(s.mode==='memory'?400:120))return;R.lastTap={i,t:now};
   if(s.mode==='steps'){if(R.phase==='work'||R.phase==='arm'){stepHit(i,now);stats()}return}
   if(R.phase!=='work')return;
+  if(s.mode==='duel'){duelHit(i,now);return stats()}
   if(s.mode==='beep'){const e=R.lit.get(i);if(!e)return;unlight(i);R.shHit=true;R.miss2=0;R.done=[R.lv,R.sh+1];counted(podMs>0&&podMs<60000?podMs:now-e.at);stats();return}
   if(s.mode==='memory'){memTap(i);return stats()}
   const e=R.lit.get(i);if(!e){const L=R.late;  // a tap that arrives just after the light timed out still counts
@@ -967,6 +983,8 @@ function hit(i,podMs){
 const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
 function stats(){const r=R.rts,s=R.s;
   if(s.mode==='steps'){$('st-hits').textContent=`${Math.min(R.si||0,R.steps.length)}/${R.steps.length}`;$('st-avg').textContent=r.length?(r[r.length-1]/1000).toFixed(2):'–';$('st-best').textContent=R.times.length?(Math.min(...R.times)/1000).toFixed(2):'–';$('st-best').previousElementSibling.textContent='Best time';$('st-miss').textContent=`${R.round}/${s.rounds}`;$('st-miss').previousElementSibling.textContent='Run';$('st-players').innerHTML='';return}
+  if(s.mode==='duel'){const n=R.dp[0].steps.length;$('st-hits').textContent=R.hits;$('st-avg').textContent=r.length?ms(avg(r)):'–';$('st-best').textContent=r.length?ms(Math.min(...r)):'–';$('st-best').previousElementSibling.textContent='Best ms';$('st-miss').textContent=R.dp.filter(d=>d.done!=null).length+'/2';$('st-miss').previousElementSibling.textContent='Finished';
+    $('st-players').innerHTML=R.dp.map((d,p)=>`<div><b><span class="dot" style="background:${COLORS[pcol(s,p)]}"></span>${esc(R.dpNames[p])}</b><span>${d.done!=null?'Done · '+(d.done/1000).toFixed(2)+' s':d.si+' of '+n}</span></div>`).join('');return}
   $('st-best').previousElementSibling.textContent='Best ms';$('st-miss').previousElementSibling.textContent='Miss / wrong';
   $('st-hits').textContent=R.hits;$('st-avg').textContent=r.length?ms(avg(r)):'–';$('st-best').textContent=r.length?ms(Math.min(...r)):'–';$('st-miss').textContent=`${R.miss}/${R.err}`;
   $('st-players').innerHTML=R.ph.map((p,k)=>`<div><b><span class="dot" style="background:${COLORS[pcol(s,k)]}"></span>${pcol(s,k)}</b><span>${p.hits} hits · ${p.rts.length?ms(avg(p.rts))+' ms':'–'}</span></div>`).join('')+(s.mode==='memory'?`<div><b>Pattern length</b><span>${R.memLen}</span></div><div><b>${!R.mem?'Next pattern coming':R.mem.show?'Watch the pods…':'Your turn'}</b><span>${R.mem&&!R.mem.show?`${R.mem.pos} of ${R.mem.pat.length} tapped`:''}</span></div>`:'')+(s.mode==='beep'&&R.lv?`<div><b>Level ${R.lv}, shuttle ${R.sh+1} of ${SPL[R.lv-1]}</b><span>${kmh(R.lv).toFixed(1)} km/h</span></div>`:'')}
@@ -974,6 +992,7 @@ const better=(kind,a,b)=>kind==='time'?a<b:a>b;
 function scoreText(h){return h.kind==='time'?(h.score/1000).toFixed(2)+' s':h.kind==='level'?h.result:h.hits+' hits'}
 function finish(done){
   clearInterval(tickT);clearLights();keepAwake(false);const r=R.rts,s=R.s;
+  if(s.mode==='duel')return duelFinish(done);
   const kind=s.mode==='steps'?'time':s.mode==='beep'?'level':'hits';
   const rec={client:R.client,session:s.name,date:today(),kind,hits:R.hits,miss:R.miss,err:R.err,avg:kind==='hits'&&r.length?Math.round(avg(r)):null,best:kind==='hits'&&r.length?Math.round(Math.min(...r)):null,rounds:R.rh.slice(0,R.round)};
   if(R.testId){rec.test=R.testId;if(R.variant)rec.variant=R.variant}
@@ -1013,6 +1032,27 @@ function finish(done){
   R=null;$('v-run').hidden=true;$('tabbar').hidden=false;$('top').hidden=false;document.querySelector('main').hidden=false;
   say(done?'Done. Nice work':'');show('result',false);try{history.replaceState({v:'result'},'')}catch(e){}
 }
+function duelFinish(done){const s=R.s,n=R.dp[0].steps.length,saved=[];
+  const pl=R.dp.map((d,p)=>({p,col:pcol(s,p),name:R.dpNames[p],c:client(R.clients[p]),t:d.done,si:d.si,sp:d.splits}));
+  for(const x of pl)if(x.c&&x.t!=null){const prev=S.history.filter(h=>h.client===x.c.id&&h.test===R.testId&&h.score!=null);x.pb=!prev.length||prev.every(h=>x.t<h.score);
+    S.history.push({client:x.c.id,session:s.name,date:today(),kind:'time',hits:x.si,miss:0,err:0,avg:null,best:null,rounds:[x.si],score:Math.round(x.t),splits:x.sp.map(Math.round),result:(x.t/1000).toFixed(2)+' s',test:R.testId});saved.push(x.c.name)}
+  if(saved.length)save();
+  const order=pl.slice().sort((a,b)=>(a.t??1e9)-(b.t??1e9)||b.si-a.si),w=order[0],l=order[1];
+  const tie=w.t!=null&&l.t!=null&&Math.round(w.t/10)===Math.round(l.t/10);
+  const head=w.t==null&&w.si===l.si?'Nobody finished':tie?'It’s a tie!':esc(w.name)+' wins!';
+  const big=w.t!=null?(w.t/1000).toFixed(2):'–',unit=w.t!=null?'seconds, winning time':'nobody finished';
+  const badges=pl.filter(x=>x.pb&&R.dp.length).map(x=>'New best for '+esc(x.name));
+  const facts=[...pl.map(x=>[`<span class="dot" style="background:${COLORS[x.col]}"></span> ${esc(x.name)}`,x.t!=null?(x.t/1000).toFixed(2)+' s':x.si+' of '+n]),['Gap',w.t!=null&&l.t!=null?((l.t-w.t)/1000).toFixed(2)+' s':'–']];
+  const extra=`<div class="panel stack"><h3>Speed per light</h3><div class="players">${order.map(x=>`<div><b><span class="dot" style="background:${COLORS[x.col]}"></span>${esc(x.name)}</b><span>${x.t!=null?(x.t/1000).toFixed(2)+' s':x.si+' of '+n+' lights'}${x.sp.length?' · '+ms(avg(x.sp))+' ms per light':''}</span></div>`).join('')}</div></div>`;
+  const first=pl.find(x=>x.c);
+  $('res-main').innerHTML=`<div class="hero" style="--m:${MCOL.duel}"><span class="muted">${esc(s.name)}</span><h2>${done?head:'Stopped early'}</h2>
+    <div><div class="big">${big}</div><b>${unit}</b></div>${badges.length?`<div class="row">${badges.map(b=>`<span class="badge">${b}</span>`).join('')}</div>`:''}</div>
+    <div class="facts" style="grid-template-columns:repeat(3,minmax(0,1fr))">${facts.map(([a,b])=>`<div class="fact"><small>${a}</small><b>${b}</b></div>`).join('')}</div>`;
+  $('res-side').innerHTML=`${extra}<p class="note">${saved.length?'Saved to '+saved.map(esc).join(' and ')+"'s results.":'No clients picked, so this wasn\'t saved.'}</p>
+    <button class="btn go huge" id="again">Go again</button><div class="row"><button class="btn" data-go="test">Back to test</button>${first?`<button class="btn ghost" id="see-client">See ${esc(first.c.name)}'s progress</button>`:''}</div>`;
+  if(first)S.sel.client=first.c.id;
+  R=null;$('v-run').hidden=true;$('tabbar').hidden=false;$('top').hidden=false;document.querySelector('main').hidden=false;
+  say(done?(tie?'It is a tie':w.name+' wins'):'');show('result',false);try{history.replaceState({v:'result'},'')}catch(e){}}
 let stopT;$('stop').onclick=()=>{if(!R)return;const b=$('stop');if(b.dataset.arm){clearTimeout(stopT);delete b.dataset.arm;b.textContent='Stop';finish(false)}else{b.dataset.arm=1;b.textContent='Tap again to stop';stopT=setTimeout(()=>{delete b.dataset.arm;b.textContent='Stop'},2500)}};
 $('go').onclick=()=>quickThen(()=>start());
 $('res-side').onclick=e=>{if(e.target.id==='again'&&lastRun)start(lastRun.src,lastRun.opt);if(e.target.id==='see-client'){S.sel.view=S.sel.client;save();show('clients')}};
@@ -1223,14 +1263,16 @@ function art(t){const id='a'+t.id.replace(/\W/g,''),g=t.ground||'gym',G={track:[
 const HAND='\u{1F446}',RUN='\u{1F3C3}',EYES='\u{1F440}',HOME='\u{1F3E0}',YES='\u2705',NO='\u274C',CLOCK='\u23F1\uFE0F',MUSCLE='\u{1F4AA}',BRAIN='\u{1F9E0}';
 const handAt=(L,i)=>L[i]?[L[i][0]+9,L[i][1]+13,HAND,11]:null;
 function testDecor(t){const L=t.layout||[],st=(t.steps||[]).map(a=>Array.isArray(a)?{p:a[0],c:a[1]}:a),e=[],c0=(t.colors||['Green'])[0];let cap='';
-  if(t.mode==='gonogo')cap=`${YES} Tap ${c0.toLowerCase()}   ${NO} Don't tap ${((t.dcolors||['Red'])[0]).toLowerCase()}`;
+  if(t.mode==='duel')cap=`${HAND} Race! Red vs blue, tap your own lights ${CLOCK}`;
+  else if(t.mode==='gonogo')cap=`${YES} Tap ${c0.toLowerCase()}   ${NO} Don't tap ${((t.dcolors||['Red'])[0]).toLowerCase()}`;
   else if(t.id==='t-plank')cap=`${MUSCLE} Hold a plank and tap the light ${HAND}`;
   else if(t.mode==='beep')cap=`${RUN} Run to the light before the next beep!`;
   else if(t.kind==='time'&&!t.random)cap=`${RUN} Follow the arrows, tap every light ${CLOCK}`;
   else if(t.random)cap=`${HAND} Tap each light as fast as you can ${CLOCK}`;
   else cap=`${HAND} Tap as many lights as you can!`;
   const x={...t,cap,emo:e,mark:{},pc:{},dim:[]},n=L.length;
-  if(t.kind==='time'||t.mode==='beep'){const s0=st[0]?st[0].p:0;if(L[s0])e.push([L[s0][0]-15,L[s0][1]+4,RUN,12])}
+  if(t.mode==='duel'){x.pc={...t.pc};x.mark[1]='PLAYER 1';x.mark[4]='PLAYER 2';[1,4].forEach(i=>{const h=handAt(L,i);if(h)e.push(h)})}
+  else if(t.kind==='time'||t.mode==='beep'){const s0=st[0]?st[0].p:0;if(L[s0])e.push([L[s0][0]-15,L[s0][1]+4,RUN,12])}
   else if(t.mode==='gonogo'){const a=0,b=n-1;x.pc[b]=(t.dcolors||['Red'])[0];x.mark[a]=YES+' TAP';x.mark[b]=NO+' NO';x.dim=L.map((_,i)=>i).filter(i=>i!==a&&i!==b);const h=handAt(L,a);if(h)e.push(h)}
   else{const on=Math.min(1,n-1);x.dim=L.map((_,i)=>i).filter(i=>i!==on);x.mark[on]='TAP ME';const h=handAt(L,on);if(h)e.push(h)}
   return x}
@@ -1300,6 +1342,7 @@ function renderTest(){const t=test(S.sel.test);if(!t)return show('tests');const 
   $('ts-art').innerHTML=art({...testDecor(t),tap:1})+'<button class="back" data-go="tests"><span class="ar">←</span>Tests</button>';
   const info=[[ICO.pods,`${t.pods} pods`,'']];
   if(t.mode==='steps')info.push([ICO.hits,t.random?`${t.random} hits`:`${t.steps.length} hits`,t.random?'random order':''],[ICO.time,'Timed','fastest wins']);
+  else if(t.mode==='duel')info.push([ICO.hits,`${t.random} lights each`,'same random order'],[ICO.time,'Timed','fastest wins']);
   else if(t.mode==='beep')info.push([ICO.levels,'21 levels','change in pace'],[ICO.time,'Hit or timeout',''],[ICO.out,'Strikeout',`${t.strike||2} misses in a row`]);
   else info.push([ICO.time,`${t.work} seconds`,''],[ICO.hits,'Most hits','wins']);
   const st=s.steps&&!t.random?`<div><h4>Steps (${s.steps.length})</h4><div class="steps">${s.steps.map((x,k)=>`${k?'<span class="a">›</span>':''}<span class="s"><i style="background:${COLORS[x.c]}"></i>${x.p+1}</span>`).join('')}</div></div>`:'';
@@ -1310,6 +1353,8 @@ function renderTest(){const t=test(S.sel.test);if(!t)return show('tests');const 
     <div><h4>Test information</h4><div class="info">${info.map(([i,a,b])=>`<div><i>${i}</i><span>${a}${b?`<small>${b}</small>`:''}</span></div>`).join('')}</div></div>${st}`;
   $('ts-client').innerHTML='<option value="">No client (don\'t save)</option>'+S.clients.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
   $('ts-client').value=client(S.sel.client)?S.sel.client:'';
+  const duel=t.mode==='duel';$('ts-client-l').textContent=duel?'Player 1 (red): who\'s testing?':'Station 1: who\'s testing?';$('ts-client2w').hidden=!duel;$('ts-copy').hidden=duel;
+  if(duel){$('ts-client2').innerHTML=$('ts-client').innerHTML;$('ts-client2').value=client(S.sel.client2)?S.sel.client2:''}
   $('ts-hit').hidden=t.mode!=='steps';$('ts-hit').nextElementSibling.hidden=t.mode!=='steps';
   const rows=S.history.filter(x=>x.test===t.id&&(x.variant||'')===(t.vkey||'')&&(x.score!=null||t.kind==='hits'));const best={};
   for(const r of rows){const k=r.client,b=best[k];const v=t.kind==='hits'?r.hits:r.score;if(!b||(t.kind==='time'?v<b.v:v>b.v))best[k]={v,r}}
@@ -1366,7 +1411,8 @@ const endDrag=e=>{if(!drag)return;const d=drag;drag=null;d.g?.remove();
   if(s&&selReal!=null&&!e.target.closest('.chipp')){assign(selReal,+s.dataset.slot);return}
   if(s&&selReal!=null){assign(selReal,+s.dataset.slot)}}));
 $('ts-client').onchange=e=>{S.sel.client=e.target.value;save()};
-const runTest=onHit=>{const t=test(S.sel.test);start({...t,name:t.name+(t.vkey?` (${t.vkey})`:'')},{onHit,testId:t.id,variant:t.vkey||'',map:S.podOrder.length?placeMap(t):null})};
+$('ts-client2').onchange=e=>{S.sel.client2=e.target.value;save()};
+const runTest=onHit=>{const t=test(S.sel.test);start({...t,name:t.name+(t.vkey?` (${t.vkey})`:'')},{onHit,client2:S.sel.client2||'',testId:t.id,variant:t.vkey||'',map:S.podOrder.length?placeMap(t):null})};
 $('ts-now').onclick=()=>quickThen(()=>runTest(false));$('ts-hit').onclick=()=>quickThen(()=>runTest(true));
 function lightFor(d,col,ms=2000){btWrite(d,colorBytes(col));clearTimeout(d.lfT);d.lfT=setTimeout(()=>{if(!R)btWrite(d,colorBytes(null))},ms)}
 function pingSpot(el){el.classList.add('ping');setTimeout(()=>el.classList.remove('ping'),900)}
