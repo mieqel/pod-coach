@@ -360,6 +360,7 @@ details summary{cursor:pointer;font-weight:600}
   <div class="thero" id="ts-art"></div>
   <div class="tbody" id="ts-body"></div>
   <div class="stack" style="margin-top:16px">
+    <div class="panel stack" id="ts-players" hidden></div>
     <div class="panel stack"><label class="lab" for="ts-client"><span id="ts-client-l">Station 1: who's testing?</span><select id="ts-client"></select></label></div>
     <div class="panel stack" id="ts-client2w" hidden><label class="lab" for="ts-client2"><span>Player 2 (blue): who's testing?</span><select id="ts-client2"></select></label><p class="note" id="ts-duel-warn" hidden></p></div>
     <div class="panel stack" id="ts-opt" hidden></div>
@@ -491,10 +492,10 @@ const TESTS=[
   steps:[[0,'Blue'],[1,'Red'],[0,'Cyan'],[2,'Red'],[0,'Cyan'],[3,'Red'],[0,'Cyan'],[4,'Red'],[0,'Green']],
   setup:'Place pod 1 in the middle and pods 2 to 5 around it like a plus sign. Start at the middle.',dtext:'Middle to each outer pod: 5 m.',
   obj:'Run out to each outer pod and back to the middle, in order. Tests multi-directional speed and turning.',goals:['Agility','Footwork']},
- {id:'t-box',name:'Box reaction test',kind:'time',ground:'gym',mode:'steps',random:20,pods:4,ready:3,colors:['Cyan'],layout:[[56,58],[104,58],[56,84],[104,84]],
+ {id:'t-box',name:'Box reaction test',pair:'t-box2',kind:'time',ground:'gym',mode:'steps',random:20,pods:4,ready:3,colors:['Cyan'],layout:[[56,58],[104,58],[56,84],[104,84]],
   setup:'Place 4 pods in a square within arm\'s reach, on a table, the floor or a wall.',dtext:'About 60–80 cm apart.',
-  obj:'20 pods light one at a time in random order. Hit each as fast as you can; your score is the total time.',goals:['Reaction','Hand speed']},
- {id:'t-box2',name:'Box reaction · 2 players',kind:'time',ground:'gym',mode:'duel',random:20,pods:6,players:2,ready:3,colors:['Red'],
+  obj:'20 pods light one at a time in random order. Hit each as fast as you can; your score is the total time. Want to race someone? Switch to 2 players above.',goals:['Reaction','Hand speed']},
+ {id:'t-box2',name:'Box reaction test · 2 players',pair:'t-box',hide:1,kind:'time',ground:'gym',mode:'duel',random:20,pods:6,players:2,ready:3,colors:['Red'],
   pc:{0:'Red',1:'Red',2:'Red',3:'Blue',4:'Blue',5:'Blue'},layout:[[22,60],[58,60],[40,86],[102,60],[138,60],[120,86]],
   setup:'Two players side by side. Each gets 3 pods in a triangle within arm\'s reach: pods 1–3 are player 1 (red), pods 4–6 are player 2 (blue).',dtext:'About 60–80 cm between a player\'s pods. Keep the 2 triangles at least a step apart.',
   obj:'Both players race through the same 20 lights, in the same order, on their own 3 pods. Fastest total time wins.',goals:['Reaction','Hand speed','Competition']},
@@ -531,6 +532,7 @@ if(!S.v2){S.v2=1;for(const x of EXTRA)if(!S.sessions.some(y=>y.id===x.id))S.sess
 if(!Array.isArray(S.podOrder))S.podOrder=[];
 if(!S.v3){S.v3=1;S.sound=true;S.voice=false}
 S.sessions.forEach(heal);
+if(!S.v5){S.v5=1;for(const h of S.history||[])if(h.session==='Box reaction · 2 players')h.session='Box reaction test · 2 players';if(S.sel.test==='t-box2'){S.pairSel={...(S.pairSel||{}),'t-box':'t-box2'}}}
 if(!S.v4){S.v4=1;const f=S.sessions.find(x=>x.id==='s5');if(f&&f.lit===3)f.lit=0}
 for(const s of S.sessions)for(const k in DEF)if(s[k]==null)s[k]=DEF[k];
 for(const s of S.sessions){if(!Array.isArray(s.colors)||!s.colors.length)s.colors=[s.color];if(!s.cmode)s.cmode='one';if(!Array.isArray(s.dcolors)||!s.dcolors.length)s.dcolors=[s.dcolor];if(!Array.isArray(s.pcolors))s.pcolors=PCOL.slice();s.color=s.colors[0]}
@@ -1334,9 +1336,9 @@ const clockIco='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stro
 function testBest(t){const h=S.history.filter(x=>x.test===t.id&&x.score!=null||x.test===t.id&&t.kind==='hits');if(!h.length)return null;
   return h.reduce((a,b)=>!a?b:t.kind==='time'?(b.score<a.score?b:a):t.kind==='level'?(b.score>a.score?b:a):(b.hits>a.hits?b:a),null)}
 function renderTests(){const q=($('t-search').value||'').toLowerCase();
-  $('t-grid').innerHTML=TESTS.filter(t=>!q||(t.name+' '+t.goals.join(' ')).toLowerCase().includes(q)).map(t=>{const b=testBest(t);return `<button class="tcard" data-t="${t.id}">${art(testDecor(t))}<span class="tx"><h3>${t.name}</h3><span class="kind">${clockIco}${KIND[t.kind]}</span></span>${t.pop?'<span class="pop">POPULAR</span>':''}${b?`<span class="best">Best ${esc(scoreText(b))}</span>`:''}</button>`}).join('')||'<p class="muted">No tests match.</p>'}
+  $('t-grid').innerHTML=TESTS.filter(t=>!t.hide).filter(t=>!q||(t.name+' '+t.goals.join(' ')+(t.pair?' 2 players duo race':'')).toLowerCase().includes(q)).map(t=>{const b=testBest(t);return `<button class="tcard" data-t="${t.id}">${art(testDecor(t))}<span class="tx"><h3>${t.name}</h3><span class="kind">${clockIco}${KIND[t.kind]}${t.pair?' · 1 or 2 players':''}</span></span>${t.pop?'<span class="pop">POPULAR</span>':''}${b?`<span class="best">Best ${esc(scoreText(b))}</span>`:''}</button>`}).join('')||'<p class="muted">No tests match.</p>'}
 $('t-search').oninput=renderTests;
-$('t-grid').onclick=e=>{const b=e.target.closest('[data-t]');if(b){S.sel.test=b.dataset.t;save();show('test')}};
+$('t-grid').onclick=e=>{const b=e.target.closest('[data-t]');if(b){const id=b.dataset.t;S.sel.test=S.pairSel?.[id]||id;save();show('test')}};
 const ICO={pods:'<svg viewBox="0 0 24 24"><ellipse cx="12" cy="14" rx="8.5" ry="4.5"/><path d="M3.5 14v-2.5c0-2.5 3.8-4.5 8.5-4.5s8.5 2 8.5 4.5V14"/></svg>',hits:'<svg viewBox="0 0 24 24"><path d="M9 11V5a1.5 1.5 0 0 1 3 0v5M12 10V4a1.5 1.5 0 0 1 3 0v6M15 10V6a1.5 1.5 0 0 1 3 0v7c0 4-2.5 7-6 7-3 0-4.5-1.5-6.5-5L4 12a1.5 1.5 0 0 1 2.5-1.5L9 13"/></svg>',levels:'<svg viewBox="0 0 24 24"><path d="M3 19h5v-5h5V9h5V4h3"/></svg>',time:'<svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M10 2.5h4"/></svg>',out:'<svg viewBox="0 0 24 24"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/></svg>'};
 function renderTest(){const t=test(S.sel.test);if(!t)return show('tests');const s=normal(t);
   $('ts-art').innerHTML=art({...testDecor(t),tap:1})+'<button class="back" data-go="tests"><span class="ar">←</span>Tests</button>';
@@ -1353,6 +1355,8 @@ function renderTest(){const t=test(S.sel.test);if(!t)return show('tests');const 
     <div><h4>Test information</h4><div class="info">${info.map(([i,a,b])=>`<div><i>${i}</i><span>${a}${b?`<small>${b}</small>`:''}</span></div>`).join('')}</div></div>${st}`;
   $('ts-client').innerHTML='<option value="">No client (don\'t save)</option>'+S.clients.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
   $('ts-client').value=client(S.sel.client)?S.sel.client:'';
+  const pr=t.pair&&TESTS.find(x=>x.id===t.pair);$('ts-players').hidden=!pr;
+  if(pr){const two=t.mode==='duel',solo=two?pr:t;$('ts-players').innerHTML=`<b>Players</b><div class="seg seg2"><button type="button" data-pl="${solo.id}" aria-pressed="${!two}">1 player · ${solo.pods} pods</button><button type="button" data-pl="${two?t.id:pr.id}" aria-pressed="${two}">2 players · 3 pods each</button></div><p class="note">${two?'Race! Same 20 lights for both, on your own 3 pods. Fastest wins.':'One person, 4 pods in a square. Pick 2 players to race someone.'}</p>`}
   const duel=t.mode==='duel';$('ts-client-l').textContent=duel?'Player 1 (red): who\'s testing?':'Station 1: who\'s testing?';$('ts-client2w').hidden=!duel;$('ts-copy').hidden=duel;
   if(duel){$('ts-client2').innerHTML=$('ts-client').innerHTML;$('ts-client2').value=client(S.sel.client2)?S.sel.client2:'';duelWarn(t)}
   $('ts-hit').hidden=t.mode!=='steps';$('ts-hit').nextElementSibling.hidden=t.mode!=='steps';
@@ -1414,6 +1418,8 @@ const endDrag=e=>{if(!drag)return;const d=drag;drag=null;d.g?.remove();
   if(s&&selReal!=null&&!e.target.closest('.chipp')){assign(selReal,+s.dataset.slot);return}
   if(s&&selReal!=null){assign(selReal,+s.dataset.slot)}}));
 $('ts-client').onchange=e=>{S.sel.client=e.target.value;save()};
+$('ts-players').onclick=e=>{const b=e.target.closest('[data-pl]');if(!b||b.getAttribute('aria-pressed')==='true')return;const id=b.dataset.pl,base=TESTS.find(x=>x.id===id);
+  S.sel.test=id;S.pairSel=S.pairSel||{};const root=base.hide?base.pair:id;S.pairSel[root]=id;save();renderTest();scrollTo(0,0)};
 $('ts-client2').onchange=e=>{S.sel.client2=e.target.value;save()};
 const runTest=onHit=>{const t=test(S.sel.test);start({...t,name:t.name+(t.vkey?` (${t.vkey})`:'')},{onHit,client2:S.sel.client2||'',testId:t.id,variant:t.vkey||'',map:S.podOrder.length?placeMap(t):null})};
 $('ts-now').onclick=()=>quickThen(()=>runTest(false));$('ts-hit').onclick=()=>quickThen(()=>runTest(true));
