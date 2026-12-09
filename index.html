@@ -101,7 +101,7 @@ select,input[type=text],textarea,.inp{font:16px Barlow,sans-serif;color:var(--in
 .tcard h3{font-size:28px}
 .tcard .kind{display:flex;gap:6px;align-items:center;color:#d6def5;font-size:15px}
 .tcard .pop{position:absolute;right:12px;top:14px;background:linear-gradient(90deg,#9b2cf0,#c04cf5);color:#fff;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
-.tcard .best{position:absolute;right:12px;bottom:12px;background:#000a;border-radius:10px;padding:4px 10px;font-weight:600;font-size:14px}
+.tcard .best{color:#ffd23a;font-weight:800;white-space:nowrap}
 .thero{position:relative;margin:-18px calc(-1*max(4vw,16px)) 0;aspect-ratio:16/10;max-height:440px;overflow:hidden}
 .thero svg{width:100%;height:100%;display:block}
 @media(min-width:760px){.thero{margin:0 auto;width:min(100%,704px);border-radius:24px}}
@@ -131,6 +131,7 @@ select,input[type=text],textarea,.inp{font:16px Barlow,sans-serif;color:var(--in
 .slot.hl .chipp,.slot.hl .empty{background:var(--act);color:#06101f}
 .tray{display:flex;flex-wrap:wrap;gap:8px}
 .tray .chipp.used{opacity:.45}
+.pmap.tight .slot .chipp{font-size:13px;padding:3px 7px;gap:4px}.pmap.tight .slot .chipp i{width:7px;height:7px}
 .chipp.sel{box-shadow:0 0 0 3px var(--act)}
 .dragghost{position:fixed;z-index:50;pointer-events:none;transform:translate(-50%,-50%) scale(1.15)}
 .grid.lay{position:relative;display:block;width:100%;aspect-ratio:16/10;max-height:60vh}
@@ -206,6 +207,9 @@ select,input[type=text],textarea,.inp{font:16px Barlow,sans-serif;color:var(--in
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .stat{background:var(--panel);border-radius:12px;padding:8px 10px}
 .stat small{display:block;font-size:13px;color:var(--mute)}
+.stat{display:flex;flex-direction:column;justify-content:space-between}
+#ed-done{align-self:center}
+.field .seg button{white-space:nowrap;padding:10px 12px}
 .stat .num{font-size:30px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .players{display:grid;gap:6px}
 .players div{display:flex;justify-content:space-between;gap:10px;background:var(--panel);border-radius:10px;padding:8px 12px}
@@ -421,7 +425,7 @@ details summary{cursor:pointer;font-weight:600}
       <div class="stat"><small id="st-hits-l">Hits</small><div class="num" id="st-hits">0</div></div>
       <div class="stat"><small>Avg ms</small><div class="num" id="st-avg">–</div></div>
       <div class="stat"><small>Best ms</small><div class="num" id="st-best">–</div></div>
-      <div class="stat"><small>Miss / wrong</small><div class="num" id="st-miss">0/0</div></div>
+      <div class="stat"><small>Miss/wrong</small><div class="num" id="st-miss">0/0</div></div>
     </div>
     <div class="players" id="st-players"></div>
   </div>
@@ -870,7 +874,7 @@ function tick(){
   const now=performance.now(),left=(R.end-now)/1000,s=R.s,sec=Math.ceil(left);
   const up=(s.mode==='steps'||s.mode==='beep'||s.mode==='duel')&&(R.phase==='work'||R.phase==='arm');
   $('st-time').textContent=!up?fmt(left):R.phase==='arm'?'0.00':s.mode==='steps'||s.mode==='duel'?((now-R.t0)/1000).toFixed(2):fmt((now-R.t0)/1000);
-  $('st-round').textContent=s.mode==='beep'&&R.lv?`${R.lv}.${R.sh+1}`:`${R.round}/${s.rounds}`;
+  $('st-round').textContent=s.mode==='beep'?(R.lv?`${R.lv}.${R.sh+1}`:`${s.startLevel||1}.1`):`${R.round}/${s.rounds}`;
   $('st-round').previousElementSibling.textContent=s.mode==='beep'?'Level':'Round';
   $('st-phase').textContent=R.phase==='arm'?'Hit to start':R.phase==='work'?'Go!':R.phase==='rest'?'Rest':'Get ready';
   $('st-phase').style.color=R.phase==='work'?'var(--act)':R.phase==='rest'?'#26e0ff':'#ffd23a';
@@ -988,7 +992,7 @@ function stats(){const r=R.rts,s=R.s;
   if(s.mode==='steps'){$('st-hits').textContent=`${Math.min(R.si||0,R.steps.length)}/${R.steps.length}`;$('st-avg').textContent=r.length?(r[r.length-1]/1000).toFixed(2):'–';$('st-best').textContent=R.times.length?(Math.min(...R.times)/1000).toFixed(2):'–';$('st-best').previousElementSibling.textContent='Best time';$('st-miss').textContent=`${R.round}/${s.rounds}`;$('st-miss').previousElementSibling.textContent='Run';$('st-players').innerHTML='';return}
   if(s.mode==='duel'){const n=R.dp[0].steps.length;$('st-hits').textContent=R.hits;$('st-avg').textContent=r.length?ms(avg(r)):'–';$('st-best').textContent=r.length?ms(Math.min(...r)):'–';$('st-best').previousElementSibling.textContent='Best ms';$('st-miss').textContent=R.dp.filter(d=>d.done!=null).length+'/2';$('st-miss').previousElementSibling.textContent='Finished';
     $('st-players').innerHTML=R.dp.map((d,p)=>`<div><b><span class="dot" style="background:${COLORS[pcol(s,p)]}"></span>${esc(R.dpNames[p])}</b><span>${d.done!=null?'Done · '+(d.done/1000).toFixed(2)+' s':d.si+' of '+n}</span></div>`).join('');return}
-  $('st-best').previousElementSibling.textContent='Best ms';$('st-miss').previousElementSibling.textContent='Miss / wrong';
+  $('st-best').previousElementSibling.textContent='Best ms';$('st-miss').previousElementSibling.textContent='Miss/wrong';
   $('st-hits').textContent=R.hits;$('st-avg').textContent=r.length?ms(avg(r)):'–';$('st-best').textContent=r.length?ms(Math.min(...r)):'–';$('st-miss').textContent=`${R.miss}/${R.err}`;
   $('st-players').innerHTML=R.ph.map((p,k)=>`<div><b><span class="dot" style="background:${COLORS[pcol(s,k)]}"></span>${pcol(s,k)}</b><span>${p.hits} hits · ${p.rts.length?ms(avg(p.rts))+' ms':'–'}</span></div>`).join('')+(s.mode==='memory'?`<div><b>Pattern length</b><span>${R.memLen}</span></div><div><b>${!R.mem?'Next pattern coming':R.mem.show?'Watch the pods…':'Your turn'}</b><span>${R.mem&&!R.mem.show?`${R.mem.pos} of ${R.mem.pat.length} tapped`:''}</span></div>`:'')+(s.mode==='beep'&&R.lv?`<div><b>Level ${R.lv}, shuttle ${R.sh+1} of ${SPL[R.lv-1]}</b><span>${kmh(R.lv).toFixed(1)} km/h</span></div>`:'')}
 const better=(kind,a,b)=>kind==='time'?a<b:a>b;
@@ -1255,7 +1259,7 @@ function art(t){const id='a'+t.id.replace(/\W/g,''),g=t.ground||'gym',G={track:[
     x+=`<line x1="${A[0]+dx/d*9+nx}" y1="${A[1]+dy/d*5+ny}" x2="${B[0]-dx/d*10+nx}" y2="${B[1]-dy/d*6+ny}" stroke="#fff" stroke-width=".9" stroke-dasharray="2 1.6" marker-end="url(#${id}m)" opacity=".85"/>`}
   if(t.label)x+=t.label;
   L.forEach(([px,py],i)=>{const dim=(t.dim||[]).includes(i),c=dim?'#3a4257':COLORS[(t.pc&&t.pc[i])||col[i]||(t.colors||['Cyan'])[0]];
-    x+=`<ellipse cx="${px}" cy="${py+1}" rx="15" ry="6" fill="${c}" opacity="${dim?0:.28}"/><ellipse cx="${px}" cy="${py+2.6}" rx="8.6" ry="3.2" fill="#000" opacity=".45"/><path d="M${px-8} ${py}v1.6a8 3 0 0 0 16 0V${py}z" fill="#8f97a8"/><ellipse cx="${px}" cy="${py}" rx="8" ry="3" fill="#d8dde8"/><ellipse cx="${px}" cy="${py-.3}" rx="5.6" ry="2" fill="${c}"/><text x="${px}" y="${py+9.5}" text-anchor="middle" font-size="5.5" font-weight="700" fill="#fff" font-family="Barlow,sans-serif">${i+1}</text>`;
+    x+=`<ellipse cx="${px}" cy="${py+1}" rx="15" ry="6" fill="${c}" opacity="${dim?0:.28}"/><ellipse cx="${px}" cy="${py+2.6}" rx="8.6" ry="3.2" fill="#000" opacity=".45"/><path d="M${px-8} ${py}v1.6a8 3 0 0 0 16 0V${py}z" fill="#8f97a8"/><ellipse cx="${px}" cy="${py}" rx="8" ry="3" fill="#d8dde8"/><ellipse cx="${px}" cy="${py-.3}" rx="5.6" ry="2" fill="${c}"/><text x="${px}" y="${py+9.5}" text-anchor="middle" font-size="5.5" font-weight="700" fill="#fff" stroke="#0b1430" stroke-width="1.6" paint-order="stroke" stroke-linejoin="round" font-family="Barlow,sans-serif">${i+1}</text>`;
     const mk=t.mark&&t.mark[i];if(mk){const w=mk.length*3.4+6;x+=`<rect x="${px-w/2}" y="${py-16}" width="${w}" height="8" rx="4" fill="#000" opacity=".6"/><text x="${px}" y="${py-10.2}" text-anchor="middle" font-size="5.4" font-weight="800" fill="#fff" font-family="Barlow,sans-serif">${mk}</text>`}});
   (t.emo||[]).forEach(([ex,ey,e,sz])=>{x+=`<text x="${ex}" y="${ey}" text-anchor="middle" font-size="${sz||11}" style="filter:drop-shadow(0 1px 1.5px #000)">${e}</text>`});
   x+='</g>'+`<rect width="160" height="100" fill="url(#${id}v)" pointer-events="none"/><rect width="160" height="100" fill="url(#${id}t)" pointer-events="none"/>`;
@@ -1337,7 +1341,7 @@ const clockIco='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stro
 function testBest(t){const h=S.history.filter(x=>x.test===t.id&&x.score!=null||x.test===t.id&&t.kind==='hits');if(!h.length)return null;
   return h.reduce((a,b)=>!a?b:t.kind==='time'?(b.score<a.score?b:a):t.kind==='level'?(b.score>a.score?b:a):(b.hits>a.hits?b:a),null)}
 function renderTests(){const q=($('t-search').value||'').toLowerCase();
-  $('t-grid').innerHTML=TESTS.filter(t=>!t.hide).filter(t=>!q||(t.name+' '+t.goals.join(' ')+(t.pair?' 2 players duo race':'')).toLowerCase().includes(q)).map(t=>{const b=testBest(t);return `<button class="tcard" data-t="${t.id}">${art(testDecor(t))}<span class="tx"><h3>${t.name}</h3><span class="kind">${clockIco}${KIND[t.kind]}${t.pair?' · 1 or 2 players':''}</span></span>${t.pop?'<span class="pop">POPULAR</span>':''}${b?`<span class="best">Best ${esc(scoreText(b))}</span>`:''}</button>`}).join('')||'<p class="muted">No tests match.</p>'}
+  $('t-grid').innerHTML=TESTS.filter(t=>!t.hide).filter(t=>!q||(t.name+' '+t.goals.join(' ')+(t.pair?' 2 players duo race':'')).toLowerCase().includes(q)).map(t=>{const b=testBest(t);return `<button class="tcard" data-t="${t.id}">${art(testDecor(t))}<span class="tx"><h3>${t.name}</h3><span class="kind">${clockIco}${KIND[t.kind]}${t.pair?' · 1–2 players':''}${b?` · <b class="best">Best ${esc(scoreText(b))}</b>`:''}</span></span>${t.pop?'<span class="pop">POPULAR</span>':''}</button>`}).join('')||'<p class="muted">No tests match.</p>'}
 $('t-search').oninput=renderTests;
 $('t-grid').onclick=e=>{const b=e.target.closest('[data-t]');if(b){const id=b.dataset.t;S.sel.test=S.pairSel?.[id]||id;save();show('test')}};
 const ICO={pods:'<svg viewBox="0 0 24 24"><ellipse cx="12" cy="14" rx="8.5" ry="4.5"/><path d="M3.5 14v-2.5c0-2.5 3.8-4.5 8.5-4.5s8.5 2 8.5 4.5V14"/></svg>',hits:'<svg viewBox="0 0 24 24"><path d="M9 11V5a1.5 1.5 0 0 1 3 0v5M12 10V4a1.5 1.5 0 0 1 3 0v6M15 10V6a1.5 1.5 0 0 1 3 0v7c0 4-2.5 7-6 7-3 0-4.5-1.5-6.5-5L4 12a1.5 1.5 0 0 1 2.5-1.5L9 13"/></svg>',levels:'<svg viewBox="0 0 24 24"><path d="M3 19h5v-5h5V9h5V4h3"/></svg>',time:'<svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M10 2.5h4"/></svg>',out:'<svg viewBox="0 0 24 24"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/></svg>'};
@@ -1357,7 +1361,7 @@ function renderTest(){const t=test(S.sel.test);if(!t)return show('tests');const 
   $('ts-client').innerHTML='<option value="">No client (don\'t save)</option>'+S.clients.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
   $('ts-client').value=client(S.sel.client)?S.sel.client:'';
   const pr=t.pair&&TESTS.find(x=>x.id===t.pair);$('ts-players').hidden=!pr;
-  if(pr){const two=t.mode==='duel',solo=two?pr:t;$('ts-players').innerHTML=`<b>Players</b><div class="seg seg2"><button type="button" data-pl="${solo.id}" aria-pressed="${!two}">1 player · ${solo.pods} pods</button><button type="button" data-pl="${two?t.id:pr.id}" aria-pressed="${two}">2 players · 3 pods each</button></div><p class="note">${two?'Race! Same 20 lights for both, on your own 3 pods. Fastest wins.':'One person, 4 pods in a square. Pick 2 players to race someone.'}</p>`}
+  if(pr){const two=t.mode==='duel',solo=two?pr:t;$('ts-players').innerHTML=`<b>Players</b><div class="seg seg2"><button type="button" data-pl="${solo.id}" aria-pressed="${!two}">1 player</button><button type="button" data-pl="${two?t.id:pr.id}" aria-pressed="${two}">2 players</button></div><p class="note">${two?'6 pods: 3 each. Same 20 lights for both, fastest wins.':'4 pods in a square. Pick 2 players to race someone.'}</p>`}
   const duel=t.mode==='duel';$('ts-client-l').textContent=duel?'Player 1 (red): who\'s testing?':'Station 1: who\'s testing?';$('ts-client2w').hidden=!duel;$('ts-copy').hidden=duel;
   if(duel){$('ts-client2').innerHTML=$('ts-client').innerHTML;$('ts-client2').value=client(S.sel.client2)?S.sel.client2:'';duelWarn(t)}
   $('ts-hit').hidden=t.mode!=='steps';$('ts-hit').nextElementSibling.hidden=t.mode!=='steps';
@@ -1396,7 +1400,12 @@ function renderPlace(){const t=placeT(),el=placeEl();if(!t||!el)return;if(cur===
   el.innerHTML=`<div class="row" style="justify-content:space-between"><h3>Place your pods</h3>${m?'<button class="btn small" id="pl-light">Light them up</button>':''}</div>
   <p class="muted">${m?'Drag each of your pods onto its spot, or tap a pod and then a spot. <b>Light them up</b> lights each real pod in its spot\'s colour so you can carry it to the right place.':'Add your real pods in the Pods tab, then come back to place them. The map shows where each spot is.'}</p>
   <div class="pmap" id="pmap">${art(t)}${t.layout.map(([x,y],i)=>`<button class="slot" data-slot="${i}" style="left:${x/1.6}%;top:${y}%" aria-label="Spot ${i+1}">${map[i]>=0?`<span class="chipp" data-real="${map[i]}" style="--c:${COLORS[spotCol(t,i)]};--d:${podDev(map[i])?'#2ee66b':'#666'}"><i></i>Pod ${map[i]+1}</span>`:`<span class="empty">${m?'Drop a pod':'Spot '+(i+1)}</span>`}</button>`).join('')}</div>
-  ${m?`<div><b>Your pods</b> <span class="muted">· green dot = connected</span></div><div class="tray">${S.podOrder.map((_,j)=>`<span class="chipp${map.includes(j)?' used':''}${selReal===j?' sel':''}" data-real="${j}" style="--d:${podDev(j)?'#2ee66b':'#666'}"><i></i>Pod ${j+1}</span>`).join('')}</div><p class="note">The numbers under the pods on the map are the spots in the ${what}. Tap a spot to flash the pod you placed there.</p>`:''}`}
+  ${m?`<div><b>Your pods</b> <span class="muted">· green dot = connected</span></div><div class="tray">${S.podOrder.map((_,j)=>`<span class="chipp${map.includes(j)?' used':''}${selReal===j?' sel':''}" data-real="${j}" style="--d:${podDev(j)?'#2ee66b':'#666'}"><i></i>Pod ${j+1}</span>`).join('')}</div><p class="note">The numbers under the pods on the map are the spots in the ${what}. Tap a spot to flash the pod you placed there.</p>`:''}`;requestAnimationFrame(fitChips)}
+
+function fitChips(){const pe=placeEl(),pm=pe&&pe.querySelector('.pmap');if(!pm||!pm.offsetWidth)return;const cs=[...pm.querySelectorAll('.slot .chipp')];
+  const ov=()=>cs.some((a,i)=>{const r=a.getBoundingClientRect();return cs.some((b,j)=>{if(j<=i)return false;const q=b.getBoundingClientRect();return r.left<q.right-1&&q.left<r.right-1&&r.top<q.bottom-1&&q.top<r.bottom-1})});
+  if(!ov())return;pm.classList.add('tight');cs.forEach(c=>{c.lastChild.textContent='P'+(+c.dataset.real+1)});
+  const n=pm.parentElement.querySelector('.note');if(n&&!n.dataset.tight){n.dataset.tight=1;n.insertAdjacentHTML('afterbegin','<b>P3</b> on the map = your Pod 3. ')}}
 function assign(j,i){const t=placeT(),map=placeMap(t);const from=map.indexOf(j);
   if(i==null){if(from>=0)map[from]=-1}else{const prev=map[i];map[i]=j;if(from>=0&&from!==i)map[from]=prev}
   S.place[t.id]=map;save();selReal=null;renderPlace();renderPodStrip();
