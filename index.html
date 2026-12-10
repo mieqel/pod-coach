@@ -297,7 +297,7 @@ details summary{cursor:pointer;font-weight:600}
       </div>
       <div class="panel stack" id="dr-pods"></div>
       <div class="panel stack" id="dr-place"></div>
-      <div class="toggles" id="dr-toggles"><button class="tog" id="t-sound" aria-pressed="true"><span class="sw"></span>Beeps</button><button class="tog" id="t-voice" aria-pressed="false"><span class="sw"></span>Voice coach</button></div>
+      <div class="toggles" id="dr-toggles"><button class="tog" id="t-sound" aria-pressed="true"><span class="sw"></span>Beeps</button><button class="tog" id="t-voice" aria-pressed="false"><span class="sw"></span>Voice coach</button><button class="tog" id="t-cb" aria-pressed="false"><span class="sw"></span>Colorblind mode</button></div><p class="note" id="dr-cbnote" hidden></p>
       <button class="btn go huge" id="go">Start</button>
       <button class="btn line huge" id="go-hit" hidden>Start on hit</button>
     </div>
@@ -385,6 +385,7 @@ details summary{cursor:pointer;font-weight:600}
     <div class="panel stack" id="ts-opt" hidden></div>
     <div class="panel stack" id="ts-pods"></div>
     <div class="panel stack" id="ts-place"></div>
+    <div class="toggles"><button class="tog" id="ts-cb" aria-pressed="false"><span class="sw"></span>Colorblind mode</button></div><p class="note" id="ts-cbnote" hidden></p>
     <button class="btn go huge" id="ts-now">Start now</button>
     <button class="btn line huge" id="ts-hit">Start on hit</button>
     <p class="note">Start on hit: the first pod lights and the clock starts the moment it's hit, so the athlete starts when ready.</p>
@@ -549,7 +550,8 @@ function applyOpt(t){const o=TOPT[t.id]&&S&&S.topt&&S.topt[t.id];if(!o)return t;
 const test=id=>{let t=TESTS.find(t=>t.id===id);t=t&&applyOpt(t);const n=t&&t.mode==='beep'?Math.max(1,Math.min(3,(S.tbp||{})[id]|0||1)):1;
   if(n>1){const pc={};for(let i=0;i<2*n;i++)pc[i]=BPCOL[i>>1];t={...t,bplayers:n,pods:2*n,layout:beepLay(n),pc}}
   const ln=t&&MULTI[id]?Math.max(1,Math.min(3,(S.tbp||{})[id]|0||1)):1;
-  if(ln>1){const m=t.pods;t={...t,lanes:ln,lanePods:m,pods:m*ln,layout:laneLay(ln,m)}}return t};
+  if(ln>1){const m=t.pods;t={...t,lanes:ln,lanePods:m,pods:m*ln,layout:laneLay(ln,m)}}
+  if(t&&S.cb){t=cbFix(t);if(t.pc){const M={Red:'Orange',Green:'Blue'};t.pc=Object.fromEntries(Object.entries(t.pc).map(([k,v])=>[k,M[v]||v]))}}return t};
 let S;
 try{S=JSON.parse(localStorage.getItem('podcoach')||'null')}catch(e){S=null}
 if(!S)S=window.claude?.hot?.data?.sessions?window.claude.hot.data:JSON.parse(JSON.stringify(SAMPLE));
@@ -562,6 +564,7 @@ if(!Array.isArray(S.podOrder))S.podOrder=[];
 if(!S.v3){S.v3=1;S.sound=true;S.voice=false}
 S.sessions.forEach(heal);
 S.v6=1;
+if(S.cb==null)S.cb=false;
 if(!S.v8){S.v8=1;for(const x of S.sessions)if(x.mode==='beep'&&(x.dist==null||x.dist===20))x.dist=10}
 if(!S.v7){S.v7=1;S.fav=S.fav||{d:[],t:[]};const e9=S.sessions.find(y=>y.id==='s9'),i8=S.sessions.findIndex(y=>y.id==='s8'),d8=EXTRA.find(e=>e.id==='s8');
   if(i8>=0){const o=S.sessions[i8];S.sessions[i8]={...o,...JSON.parse(JSON.stringify(d8)),...(e9?{pods:e9.pods,memStart:e9.memStart,memAssist:e9.memAssist,memFail:e9.memFail||'same',dmin:e9.dmin,dmax:e9.dmax,cmode:e9.cmode,colors:e9.colors,rounds:e9.rounds,work:e9.work,rest:e9.rest,ready:e9.ready}:{}),id:'s8',name:o.name}}
@@ -578,7 +581,16 @@ const beepLay=n=>n<=1?[[24,74],[136,74]]:Array.from({length:n},(_,k)=>{const y=6
 const bpN=s=>s.mode==='beep'?Math.max(1,Math.min(3,s.bplayers|0||1)):1;
 const plNames=(s,ids)=>{const nm=ids.map((id,p)=>client(id)?.name||pcol(s,p));const o=nm.slice();return o.map((x,p)=>o.filter(y=>y===x).length>1&&x!==pcol(s,p)?x+' ('+pcol(s,p).toLowerCase()+')':x)};
 const BPCOL=['Blue','Green','Yellow'];
-const pcol=(s,p)=>s&&s.mode==='beep'?BPCOL[p]||PCOL[p]:(s.pcolors||PCOL)[p]||PCOL[p];
+/* colorblind mode: no red+green together, and a second cue (blinking) for don't-tap lights */
+const CONF=[['Red','Green'],['Red','Orange'],['Green','Orange'],['Green','Yellow'],['Orange','Yellow'],['Blue','Magenta'],['Cyan','White'],['Red','Magenta']];
+const confus=(a,b)=>a===b||CONF.some(([x,y])=>(x===a&&y===b)||(x===b&&y===a));
+function cbFix(s){if(!S.cb||!s||s.cbx)return s;const used=new Set([...(s.colors||[]),...(s.dcolors||[]),...(Array.isArray(s.steps)?s.steps.map(x=>Array.isArray(x)?x[1]:x&&x.c):[])].filter(Boolean));
+  const M={Green:'Blue',Red:'Orange'};if(used.has('Green')&&used.has('Blue'))M.Blue='Cyan';if(used.has('Red')&&used.has('Orange'))M.Orange='Yellow';if(M.Orange==='Yellow'&&used.has('Yellow'))M.Yellow='White';
+  const f=c=>M[c]||c,x={...s};
+  if(x.colors)x.colors=[...new Set(x.colors.map(f))];if(x.dcolors)x.dcolors=x.dcolors.map(f);if(x.color)x.color=f(x.color);if(x.dcolor)x.dcolor=f(x.dcolor);
+  if(Array.isArray(x.steps))x.steps=x.steps.map(t=>Array.isArray(t)?[t[0],f(t[1])]:t&&{...t,c:t.c&&f(t.c)});
+  x.pcolors=['Blue','Orange','White','Yellow'];x.cbx=1;return x}
+const pcol=(s,p)=>s&&s.mode==='beep'?(S&&S.cb?['Blue','Orange','White']:BPCOL)[p]||PCOL[p]:(s.pcolors||PCOL)[p]||PCOL[p];
 S.sel=S.sel||{};
 let saveT=0;const saveNow=()=>{clearTimeout(saveT);saveT=0;try{localStorage.setItem('podcoach',JSON.stringify(S))}catch(e){}};
 const save=()=>{clearTimeout(saveT);saveT=setTimeout(saveNow,300)};
@@ -876,7 +888,7 @@ let R=null,tickT=null;
 const rnd=n=>Math.floor(Math.random()*n);
 let lastRun=null;
 function start(src,opt={}){
-  src=src||sess(S.sel.session);if(!src)return;if(!opt.testId&&!opt.map&&S.podOrder.length&&src.id&&sess(src.id))opt={...opt,map:placeMap(drillPT(src))};const s=normal(src);lastRun={src,opt};
+  src=src||sess(S.sel.session);if(!src)return;if(!opt.testId&&!opt.map&&S.podOrder.length&&src.id&&sess(src.id))opt={...opt,map:placeMap(drillPT(src))};const s=cbFix(normal(src));lastRun={src,opt};
   try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume?.()}catch(e){}
   $('v-run').hidden=false;$('tabbar').hidden=true;$('top').hidden=true;document.querySelector('main').hidden=true;
   try{history.pushState({v:'run'},'')}catch(e){}
@@ -907,10 +919,11 @@ function start(src,opt={}){
   if(onHit){R.phase='arm';R.end=Infinity;lightStep();banner('Hit to start',spotName(R.steps[0].p));say('Hit the first pod to start')}else say(ready?'Get ready':'Go');
   stats();tickT=setInterval(tick,100);tick();
 }
-function light(i,col,t,p){R.lit.set(i,{t,p,col,at:performance.now()});setPod(i,col)}
-function unlight(i){R.lit.delete(i);clearTimeout(R.tm[i]);setPod(i,null)}
+function light(i,col,t,p){R.lit.set(i,{t,p,col,at:performance.now()});setPod(i,col);
+  if(S.cb&&t==='no'&&R.s.mode!=='find'){let on=true;clearInterval(R.bk?.[i]);(R.bk=R.bk||{})[i]=setInterval(()=>{const e=R&&R.lit.get(i);if(!e||e.t!=='no'){clearInterval(R?.bk?.[i]);return}on=!on;setPod(i,on?col:null)},220)}}
+function unlight(i){R.lit.delete(i);clearTimeout(R.tm[i]);if(R.bk&&R.bk[i]){clearInterval(R.bk[i]);delete R.bk[i]}setPod(i,null)}
 function clearLights(){
-  clearTimeout(R.lt);for(const k in R.tm)clearTimeout(R.tm[k]);for(const k in R.ptm)clearTimeout(R.ptm[k]);R.fx.forEach(clearTimeout);
+  clearTimeout(R.lt);if(R.bk){for(const k in R.bk)clearInterval(R.bk[k]);R.bk={}}for(const k in R.tm)clearTimeout(R.tm[k]);for(const k in R.ptm)clearTimeout(R.ptm[k]);R.fx.forEach(clearTimeout);
   R.tm={};R.ptm={};R.fx=[];R.lit.clear();R.mem=null;podEls.forEach(e=>e.classList.remove('ready'));for(let i=0;i<R.s.pods;i++)setPod(i,null)}
 function later(fn,ms){const t=setTimeout(fn,ms);R.fx.push(t);return t}
 const working=()=>R&&R.phase==='work'&&performance.now()<R.end;
@@ -955,13 +968,13 @@ function pickCol(i){const s=R.s,c=s.colors.length?s.colors:[s.color];if(c.length
   if(s.cmode==='round')return c[(R.round-1)%c.length];
   let x;do{x=c[rnd(c.length)]}while(x===R.lastCol&&c.length>1);return R.lastCol=x}
 function showTarget(name,avoid){const el=$('target');if(!name){el.hidden=true;return}el.hidden=false;
-  el.innerHTML=`<span>Hit</span><i style="background:${COLORS[name]}"></i><b>${name}</b>${avoid?`<span style="margin-left:10px">Avoid</span>${avoid.map(a=>`<i style="background:${COLORS[a]}"></i>`).join('')}`:''}`}
+  el.innerHTML=`<span>Hit</span><i style="background:${COLORS[name]}"></i><b>${name}</b>${avoid?`<span style="margin-left:10px">Avoid</span>${avoid.map(a=>`<i style="background:${COLORS[a]}"></i>`).join('')}${S.cb?'<span style="margin-left:6px">(they blink)</span>':''}`:''}`}
 function fire(){
   if(!working())return;const s=R.s,n=s.pods;R.litAt=performance.now();beep();
   if(s.mode==='clearall'){for(let i=0;i<n;i++)light(i,COLORS[pickCol(i)],'go')}
   else if(s.mode==='find'){
     const k=litN(s,n),pick=[...Array(n).keys()].sort(()=>Math.random()-.5).slice(0,k);
-    const tc=pickCol(pick[0]),decoys=Object.keys(COLORS).filter(c=>c!==tc&&c!=='White').sort(()=>Math.random()-.5);
+    const tc=pickCol(pick[0]),decoys=Object.keys(COLORS).filter(c=>c!==tc&&c!=='White'&&!(S.cb&&confus(c,tc))).sort(()=>Math.random()-.5);
     if(s.colors.length>1&&tc!==R.tcol){R.tcol=tc;showTarget(tc);say(tc)}
     pick.forEach((i,j)=>j===0?light(i,COLORS[tc],'go'):light(i,COLORS[decoys[(j-1)%decoys.length]],'no'))}
   else{let i;
@@ -1034,7 +1047,7 @@ function duelHit(i,now){const e=R.lit.get(i);if(!e||e.t!=='p')return;const d=R.d
     if(R.dp.every(x=>x.done!=null))later(()=>finish(true),1200);return}
   duelLight(e.p)}
 const SPL=[7,8,8,9,9,10,10,11,11,11,12,12,13,13,13,14,14,15,15,16,16],kmh=l=>8+.5*l;
-const bStay=c=>c===COLORS.Red?COLORS.White:COLORS.Red;
+const bStay=c=>S.cb?(c===COLORS.White?COLORS.Magenta:COLORS.White):c===COLORS.Red?COLORS.White:COLORS.Red;
 function bWait(i,col){R.bw.set(i,bStay(col));setPod(i,R.bw.get(i))}
 function bWaitOff(){for(const i of R.bw.keys())setPod(i,null);R.bw.clear()}
 function bBlink(d){const from=Math.max(0,d-1200);for(let t=from,on=false;t<d-120;t+=300,on=!on){const o=on;later(()=>{if(!R||!R.bw)return;for(const [i,c] of R.bw)setPod(i,o?c:null)},t)}}
@@ -1235,7 +1248,7 @@ function renderDrill(){
   $('dr-facts').innerHTML=f.map(([a,b])=>`<div class="fact"><small>${a}</small><b>${b}</b></div>`).join('');
   $('run-client').innerHTML='<option value="">No client (don\'t save)</option>'+S.clients.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
   $('run-client').value=client(S.sel.client)?S.sel.client:'';
-  $('t-sound').setAttribute('aria-pressed',!!S.sound);$('t-voice').setAttribute('aria-pressed',!!S.voice);
+  $('t-sound').setAttribute('aria-pressed',!!S.sound);$('t-voice').setAttribute('aria-pressed',!!S.voice);$('t-cb').setAttribute('aria-pressed',!!S.cb);cbNote('dr-cbnote');
   $('go-hit').hidden=s.mode!=='steps';
   const lv=$('dr-level');lv.hidden=s.mode!=='memory'&&s.mode!=='beep';$('run-client-l').textContent=bpN(s)>1?`Player 1 (${pcol(s,0).toLowerCase()}): who's running?`:'Who\'s training?';
   if(s.mode==='beep'){lv.innerHTML=bpPanel(s,S.podOrder.length);lv.querySelectorAll('[data-bpc]').forEach(x=>{const v=S.sel[x.dataset.bpc==='1'?'client2':'client3'];x.value=client(v)?v:''})}
@@ -1249,6 +1262,10 @@ $('dr-level').onclick=e=>{const p=e.target.closest('[data-bpl]');if(p){const s=s
 $('go-hit').onclick=()=>quickThen(()=>start(null,{onHit:true}));
 $('run-client').onchange=e=>{S.sel.client=e.target.value;save()};
 $('t-sound').onclick=()=>{S.sound=!S.sound;save();renderDrill()};
+const CBTXT='Colorblind mode: green lights show as blue and red as orange, so red and green never appear together. Lights you must NOT tap blink; lights to tap stay steady.';
+function cbNote(id){const el=$(id);if(!el)return;el.hidden=!S.cb;el.textContent=CBTXT}
+const cbToggle=()=>{S.cb=!S.cb;save();toast(S.cb?'Colorblind mode on (for all games)':'Colorblind mode off');if(cur==='test')renderTest();else renderDrill()};
+$('t-cb').onclick=cbToggle;$('ts-cb').onclick=cbToggle;
 $('t-voice').onclick=()=>{S.voice=!S.voice;save();renderDrill();if(S.voice)say('Voice coach on')};
 $('v-drill').addEventListener('click',e=>{const a=e.target.dataset.act;if(!a)return;const s=sess(S.sel.session);
   if(a==='fav'){toggleFav('d',s.id);renderDrill();return}
@@ -1444,7 +1461,7 @@ function drillDecor(t,s){const L=t.layout,e=[],m=s.mode,C=(s.colors||['Blue'])[0
 function podsLay(n){if(n<=6)return arcLay(n);const a=Math.ceil(n/2),b=n-a,row=(k,m,x0,x1,y)=>[Math.round(x0+(x1-x0)*(m>1?k/(m-1):.5)),y];
   return[...Array.from({length:a},(_,k)=>row(k,a,18,142,86)),...Array.from({length:b},(_,k)=>row(k,b,30,130,56))]}
 const cardArt=s=>drillArt(s,true).replace('viewBox="0 0 160 100"','viewBox="0 -36 160 136"').replace(/<rect width="160" height="100"/g,'<rect y="-36" width="160" height="136"');
-function drillPT(s){const n=Math.max(1,Math.min(12,s.pods|0)),C=(s.colors&&s.colors.length?s.colors:['Blue']),t={id:'d:'+s.id,ground:'gym',layout:podsLay(n),colors:[C[0]],pc:{}};
+function drillPT(s){s=cbFix(s);const n=Math.max(1,Math.min(12,s.pods|0)),C=(s.colors&&s.colors.length?s.colors:['Blue']),t={id:'d:'+s.id,ground:'gym',layout:podsLay(n),colors:[C[0]],pc:{}};
   if(s.mode==='home')t.layout=[[80,88],...(n>1?arcLay(n-1).map(([x,y])=>[x,y-26]):[])];
   if(s.mode==='beep'){const P=bpN(s);t.layout=P>1?beepLay(P):[[24,74],[136,74]].slice(0,Math.max(2,n));if(P>1)for(let i=0;i<2*P;i++)t.pc[i]=pcol(s,i>>1)}
   if(s.mode==='steps'&&Array.isArray(s.steps)&&!s.random)t.steps=s.steps;
@@ -1456,7 +1473,7 @@ function bpPanel(s,podsHave){const n=bpN(s),opts=$('run-client').innerHTML;
   return `<b>Players</b><div class="seg lv3">${[1,2,3].map(k=>`<button type="button" data-bpl="${k}" aria-pressed="${n===k}">${k} player${k>1?'s':''}<small>${k*2} pods</small></button>`).join('')}</div>
   <p class="note">${n>1?`Everyone runs to the same beeps, each in their own lane with their own colour.${podsHave&&podsHave<n*2?` <b>You have ${podsHave} pods connected; ${n} players need ${n*2}.</b>`:''}`:'Up to 3 players with 6 pods: each player gets 2 pods.'}</p>
   ${[1,2].filter(k=>k<n).map(k=>`<label class="lab">Player ${k+1} (${pcol(s,k).toLowerCase()}): who's running?<select data-bpc="${k}">${opts}</select></label>`).join('')}`}
-function drillArt(s,noTap){const n=Math.max(1,Math.min(12,s.pods|0)),m=s.mode,C=(s.colors&&s.colors.length?s.colors:['Blue']),all=[...Array(n).keys()];
+function drillArt(s,noTap){s=cbFix(s);const n=Math.max(1,Math.min(12,s.pods|0)),m=s.mode,C=(s.colors&&s.colors.length?s.colors:['Blue']),all=[...Array(n).keys()];
   const t={id:'d'+s.id,ground:'gym',layout:drillPT(s).layout,colors:[C[0]],dim:[],mark:{},pc:{}};
   const only=(on)=>{t.dim=all.filter(i=>!on.includes(i))};
   if(m==='random'){const on=n>2?Math.floor(n/2):0;only([on]);t.mark[on]='HIT'}
@@ -1522,6 +1539,7 @@ function renderTest(){const t=test(S.sel.test);if(!t)return show('tests');const 
   for(const r of rows){const k=r.client,b=best[k];const v=t.kind==='hits'?r.hits:r.score;if(!b||(t.kind==='time'?v<b.v:v>b.v))best[k]={v,r}}
   const lb=Object.values(best).sort((a,b)=>t.kind==='time'?a.v-b.v:b.v-a.v);
   $('ts-board').innerHTML=`<h3>Leaderboard${t.vkey?' <small class="muted">· your version</small>':''}</h3>${lb.length?`<div class="lb">${lb.slice(0,10).map((x,k)=>`<span class="r">${k+1}</span><span>${esc(client(x.r.client)?.name||'Removed client')}<br><small class="muted">${esc(x.r.date)}</small></span><b>${esc(scoreText(x.r))}</b>`).join('')}</div>`:'<p class="muted">No results yet. Pick a client and run the test; each client\'s best shows here.</p>'}`;
+  $('ts-cb').setAttribute('aria-pressed',!!S.cb);cbNote('ts-cbnote');
   renderTopt(t);renderPodStrip();renderPlace()}
 function duelWarn(t){const el=$('ts-duel-warn');if(!el)return;const m=S.podOrder.length?placeMap(t):[],per=t.pods/2,real=[0,1].map(p=>m.slice(p*per,p*per+per).filter(j=>j>=0).length);
   if(!S.podOrder.length||real.every(r=>r===per)){el.hidden=true;return}el.hidden=false;
@@ -1605,6 +1623,9 @@ $('ts-copy').onclick=()=>{const t=normal(test(S.sel.test));delete t.layout;delet
 function renderPrefs(){$('pf').innerHTML=`<h3>Sound and voice</h3>
   <button class="tog" data-pf="sound" aria-pressed="${!!S.sound}"><span class="sw"></span>Beeps</button>
   <button class="tog" data-pf="voice" aria-pressed="${!!S.voice}"><span class="sw"></span>Voice coach (calls rounds, rests, colours and times)</button>
+  <h3 style="margin-top:8px">Colorblind mode</h3>
+  <button class="tog" data-pf="cb" aria-pressed="${!!S.cb}"><span class="sw"></span>Colorblind mode (all games)</button>
+  <p class="muted">Green lights show as blue and red as orange, so red and green never appear together. Lights you must not tap blink; lights to tap stay steady. In Find the colour, the wrong pods only use colours that are easy to tell apart from the target.</p>
   <h3 style="margin-top:8px">Pods</h3>
   <p class="muted">Brightness and colour tuning are in Pod settings.</p><button class="btn small" data-go="pods">Open pod settings</button>
   <h3 style="margin-top:8px">Screen</h3><p class="muted">The screen stays on during training, where the phone allows it.</p>`}
