@@ -100,7 +100,11 @@ select,input[type=text],textarea,.inp{font:16px Barlow,sans-serif;color:var(--in
 .tcard .tx{position:absolute;left:18px;top:16px;right:18px;display:grid;gap:6px;text-shadow:0 2px 10px #000c}
 .tcard h3{font-size:28px}
 .tcard .kind{display:flex;gap:6px;align-items:center;color:#d6def5;font-size:15px}
-.tcard .pop{position:absolute;right:12px;top:14px;background:linear-gradient(90deg,#9b2cf0,#c04cf5);color:#fff;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
+.tcard .fav{position:absolute;right:10px;top:10px;z-index:2;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;background:#000a;border:1.5px solid #ffffff40;color:#fff;font-size:24px;line-height:1;cursor:pointer}
+.tcard.faved .fav{color:#ffd23a;border-color:#ffd23a;background:#2a2200d0}
+.tcard.faved{box-shadow:0 0 0 2px #ffd23a66}
+.tcard .tx{right:64px!important}
+.tcard .pop{position:absolute;right:62px;top:20px;background:linear-gradient(90deg,#9b2cf0,#c04cf5);color:#fff;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
 .tcard .best{color:#ffd23a;font-weight:800;white-space:nowrap}
 .thero{position:relative;margin:-18px calc(-1*max(4vw,16px)) 0;aspect-ratio:16/10;max-height:440px;overflow:hidden}
 .thero svg{width:100%;height:100%;display:block}
@@ -218,6 +222,7 @@ select,input[type=text],textarea,.inp{font:16px Barlow,sans-serif;color:var(--in
 .stat{display:flex;flex-direction:column;justify-content:space-between}
 #ed-done{align-self:center}
 .field .seg button{white-space:nowrap;padding:10px 12px}.seg button small{white-space:normal}
+.lv3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.lv3 button{font-size:17px;font-weight:800;padding:10px 6px}.lv3 button small{display:block;font-size:12px;font-weight:500;opacity:.8;margin-top:2px}
 .stat .num{font-size:30px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .players{display:grid;gap:6px}
 .players div{display:flex;justify-content:space-between;gap:10px;background:var(--panel);border-radius:10px;padding:8px 12px}
@@ -283,11 +288,12 @@ details summary{cursor:pointer;font-weight:600}
     <div class="stack">
       <div class="hero" id="dr-hero"></div>
       <div class="facts" id="dr-facts"></div>
-      <div class="row"><button class="btn" data-act="edit">Edit settings</button><button class="btn ghost" data-act="dup">Duplicate</button><button class="btn ghost" data-act="del">Delete</button></div>
+      <div class="row"><button class="btn" data-act="edit">Edit settings</button><button class="btn ghost" id="dr-fav" data-act="fav">☆ Favourite</button><button class="btn ghost" data-act="dup">Duplicate</button><button class="btn ghost" data-act="del">Delete</button></div>
     </div>
     <div class="stack">
+      <div class="panel stack" id="dr-level" hidden></div>
       <div class="panel stack">
-        <label class="lab" for="run-client">Who's training?<select id="run-client"></select></label>
+        <label class="lab" for="run-client"><span id="run-client-l">Who's training?</span><select id="run-client"></select></label>
       </div>
       <div class="panel stack" id="dr-pods"></div>
       <div class="panel stack" id="dr-place"></div>
@@ -375,7 +381,7 @@ details summary{cursor:pointer;font-weight:600}
   <div class="stack" style="margin-top:16px">
     <div class="panel stack" id="ts-players" hidden></div>
     <div class="panel stack"><label class="lab" for="ts-client"><span id="ts-client-l">Station 1: who's testing?</span><select id="ts-client"></select></label></div>
-    <div class="panel stack" id="ts-client2w" hidden><label class="lab" for="ts-client2"><span>Player 2 (blue): who's testing?</span><select id="ts-client2"></select></label><p class="note" id="ts-duel-warn" hidden></p></div>
+    <div class="panel stack" id="ts-client2w" hidden><label class="lab" for="ts-client2"><span>Player 2 (blue): who's testing?</span><select id="ts-client2"></select></label><label class="lab" for="ts-client3" id="ts-client3w" hidden><span>Player 3 (yellow): who's testing?</span><select id="ts-client3"></select></label><p class="note" id="ts-duel-warn" hidden></p></div>
     <div class="panel stack" id="ts-opt" hidden></div>
     <div class="panel stack" id="ts-pods"></div>
     <div class="panel stack" id="ts-place"></div>
@@ -463,14 +469,13 @@ const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMon
 const fmt=s=>{s=Math.max(0,Math.ceil(s));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`};
 const ms=v=>v==null||isNaN(v)?'–':Math.round(v)+'';
 const secs=v=>{v=+(v/1000).toFixed(2);return v+' s'};
-const DEF={steps:null,random:0,dist:20,strike:2,startLevel:1,pods:4,rounds:3,work:30,rest:30,ready:3,dmin:500,dmax:1500,timeout:2000,color:'Blue',dcolor:'Red',dpct:30,endHits:0,players:2,lit:0,memStart:3};
+const DEF={steps:null,random:0,dist:10,strike:2,startLevel:1,pods:4,rounds:3,work:30,rest:30,ready:3,dmin:500,dmax:1500,timeout:2000,color:'Blue',dcolor:'Red',dpct:30,endHits:0,players:2,bplayers:1,lit:0,memStart:3};
 const litN=(s,n)=>s.lit>0?Math.min(Math.max(2,s.lit),n):n;
 const EXTRA=[
   {id:'s5',name:'Find the green',mode:'find',pods:4,lit:0,rounds:3,work:30,rest:30,dmin:400,dmax:1200,timeout:2500,color:'Green',dcolor:'Red',dpct:30,endHits:0},
   {id:'s6',name:'Home base shuttle',mode:'home',pods:4,rounds:4,work:30,rest:30,dmin:0,dmax:300,timeout:0,color:'Cyan',dcolor:'Red',dpct:30,endHits:0},
   {id:'s7',name:'Two-player race',mode:'multi',pods:4,players:2,rounds:3,work:30,rest:30,dmin:300,dmax:900,timeout:3000,color:'Red',dcolor:'Red',dpct:30,endHits:0},
-  {id:'s9',name:'Memory · easy (seniors)',mode:'memory',pods:3,memStart:2,memAssist:true,rounds:2,work:90,rest:60,ready:5,dmin:1400,dmax:1400,timeout:0,color:'Yellow',colors:['Red','Blue','Green','Yellow','Cyan','Magenta','Orange','White'],cmode:'pod',dcolor:'Red',dpct:30,endHits:0},
-  {id:'s8',name:'Memory pattern',mode:'memory',pods:4,memStart:3,rounds:2,work:60,rest:30,dmin:600,dmax:600,timeout:0,color:'Yellow',dcolor:'Red',dpct:30,endHits:0}];
+  {id:'s8',name:'Memory pattern',mode:'memory',pods:3,memStart:2,memAssist:true,memFail:'same',rounds:2,work:90,rest:60,ready:5,colors:['Red','Blue','Green','Yellow','Cyan','Magenta','Orange','White'],cmode:'pod',dmin:1400,dmax:1400,timeout:0,color:'Yellow',dcolor:'Red',dpct:30,endHits:0}];
 const SAMPLE={
   sessions:[
     {id:'s1',name:'Reaction warm-up',mode:'random',pods:4,rounds:3,work:30,rest:20,dmin:300,dmax:1200,timeout:2000,color:'Cyan',dcolor:'Red',dpct:30},
@@ -494,9 +499,9 @@ const TESTS=[
   setup:'Place 4 pods in a T: pod 1 at the base, pod 2 straight ahead at the middle of the top bar, pods 3 and 4 to its left and right. Start beside pod 1.',
   dtext:'Base to top: 10 yd (9.14 m). Middle to each side: 5 yd (4.57 m).',
   obj:'Sprint forward, shuffle left, shuffle right across, shuffle back to the middle, then backpedal to the start. Measures acceleration, deceleration and change of direction, with a time for every leg.',goals:['Agility','Power','Speed']},
- {id:'t-beep',name:'Beep test',kind:'level',ground:'track',mode:'beep',pods:2,dist:20,strike:2,startLevel:1,ready:5,colors:['Cyan'],layout:[[24,74],[136,74]],
-  setup:'Place 2 pods 20 m apart on a flat surface. Start at pod 1.',dtext:'20 m between the pods. In a smaller space, save a copy and change the distance; the pace adjusts.',
-  obj:'Shuttle runs that get faster every level. A pod lights at the start of each shuttle; reach it and hit it before the next one lights. Two misses in a row ends the test. Gives your level and an estimated VO2 max.',goals:['Stamina','VO2 max','Test']},
+ {id:'t-beep',name:'Beep test',kind:'level',ground:'track',mode:'beep',pods:2,dist:10,strike:2,startLevel:1,ready:5,colors:['Cyan'],layout:[[24,74],[136,74]],
+  setup:'Place 2 pods 10 m apart on a flat surface. Start at pod 1. More players? Each player gets their own 2 pods, side by side in lanes.',dtext:'10 m between the pods. The pace is set for 10 m. (The official beep test uses 20 m, so the VO2 max is a rough guide.)',
+  obj:'Shuttle runs that get faster every level. At each beep the pod at the other end lights: run to it and hit it. It turns red: stay there. Blinking red means get ready; when the far pod lights, go. (Lights show every signal, so it works without hearing the beeps.) Two misses in a row ends the test. Gives your level and an estimated VO2 max.',goals:['Stamina','VO2 max','Test']},
  {id:'t-505',name:'5-10-5 pro agility',kind:'time',ground:'track',mode:'steps',pods:3,ready:3,layout:[[28,74],[80,74],[132,74]],steps:[[1,'Blue'],[0,'Red'],[2,'Magenta'],[1,'Green']],
   setup:'Place 3 pods in a straight line. Start at the middle pod (pod 2).',dtext:'5 yd (4.57 m) between each pod.',
   obj:'Sprint 5 yd to one side, 10 yd across to the other, then 5 yd back through the middle. A standard test of lateral speed and change of direction.',goals:['Agility','Speed']},
@@ -534,7 +539,8 @@ function applyOpt(t){const o=TOPT[t.id]&&S&&S.topt&&S.topt[t.id];if(!o)return t;
   if(o.rule!==d.rule||o.hit!==d.hit||o.avoid!==d.avoid)diff.push(o.rule==='avoid'?`${o.hit}, avoid ${o.avoid}`:`${o.hit} lights`);
   if(o.rule==='all'&&o.order!==d.order)diff.push(o.order==='alt'?'in turn':'random order');if(o.work!==d.work)diff.push(o.work+' s');
   x.vkey=diff.join(' · ');x.vlabel=x.vkey;return x}
-const test=id=>{const t=TESTS.find(t=>t.id===id);return t&&applyOpt(t)};
+const test=id=>{let t=TESTS.find(t=>t.id===id);t=t&&applyOpt(t);const n=t&&t.mode==='beep'?Math.max(1,Math.min(3,(S.tbp||{})[id]|0||1)):1;
+  if(n>1){const pc={};for(let i=0;i<2*n;i++)pc[i]=BPCOL[i>>1];t={...t,bplayers:n,pods:2*n,layout:beepLay(n),pc}}return t};
 let S;
 try{S=JSON.parse(localStorage.getItem('podcoach')||'null')}catch(e){S=null}
 if(!S)S=window.claude?.hot?.data?.sessions?window.claude.hot.data:JSON.parse(JSON.stringify(SAMPLE));
@@ -546,20 +552,33 @@ if(!S.v2){S.v2=1;for(const x of EXTRA)if(!S.sessions.some(y=>y.id===x.id))S.sess
 if(!Array.isArray(S.podOrder))S.podOrder=[];
 if(!S.v3){S.v3=1;S.sound=true;S.voice=false}
 S.sessions.forEach(heal);
-if(!S.v6){S.v6=1;const x=EXTRA.find(e=>e.id==='s9');if(x&&!S.sessions.some(y=>y.id==='s9'))S.sessions.splice(Math.max(0,S.sessions.findIndex(y=>y.id==='s8')),0,JSON.parse(JSON.stringify(x)))}
+S.v6=1;
+if(!S.v8){S.v8=1;for(const x of S.sessions)if(x.mode==='beep'&&(x.dist==null||x.dist===20))x.dist=10}
+if(!S.v7){S.v7=1;S.fav=S.fav||{d:[],t:[]};const e9=S.sessions.find(y=>y.id==='s9'),i8=S.sessions.findIndex(y=>y.id==='s8'),d8=EXTRA.find(e=>e.id==='s8');
+  if(i8>=0){const o=S.sessions[i8];S.sessions[i8]={...o,...JSON.parse(JSON.stringify(d8)),...(e9?{pods:e9.pods,memStart:e9.memStart,memAssist:e9.memAssist,memFail:e9.memFail||'same',dmin:e9.dmin,dmax:e9.dmax,cmode:e9.cmode,colors:e9.colors,rounds:e9.rounds,work:e9.work,rest:e9.rest,ready:e9.ready}:{}),id:'s8',name:o.name}}
+  else if(e9){Object.assign(e9,{id:'s8',name:'Memory pattern'})}
+  S.sessions=S.sessions.filter(y=>y.id!=='s9');if(S.sel.session==='s9')S.sel.session='s8';
+  for(const h of S.history||[])if(h.session==='Memory · easy (seniors)'){h.session='Memory pattern';h.level=h.level||'easy'}}
 if(!S.v5){S.v5=1;for(const h of S.history||[])if(h.session==='Box reaction · 2 players')h.session='Box reaction test · 2 players';if(S.sel.test==='t-box2'){S.pairSel={...(S.pairSel||{}),'t-box':'t-box2'}}}
 if(!S.v4){S.v4=1;const f=S.sessions.find(x=>x.id==='s5');if(f&&f.lit===3)f.lit=0}
 for(const s of S.sessions)for(const k in DEF)if(s[k]==null)s[k]=DEF[k];
 for(const s of S.sessions){if(!Array.isArray(s.colors)||!s.colors.length)s.colors=[s.color];if(!s.cmode)s.cmode='one';if(!Array.isArray(s.dcolors)||!s.dcolors.length)s.dcolors=[s.dcolor];if(!Array.isArray(s.pcolors))s.pcolors=PCOL.slice();s.color=s.colors[0]}
 const CMODES={random:'Random',cycle:'In order',pod:'One per pod',round:'Change each round'};
 const PRESETS={'All colours':Object.keys(COLORS),'Warm':['Red','Orange','Yellow','Magenta'],'Cool':['Blue','Cyan','Green'],'Traffic light':['Green','Yellow','Red']};
-const pcol=(s,p)=>(s.pcolors||PCOL)[p]||PCOL[p];
+const beepLay=n=>n<=1?[[24,74],[136,74]]:Array.from({length:n},(_,k)=>{const y=60+(k-(n-1)/2)*23;return [[24,y],[136,y]]}).flat();
+const bpN=s=>s.mode==='beep'?Math.max(1,Math.min(3,s.bplayers|0||1)):1;
+const plNames=(s,ids)=>{const nm=ids.map((id,p)=>client(id)?.name||pcol(s,p));const o=nm.slice();return o.map((x,p)=>o.filter(y=>y===x).length>1&&x!==pcol(s,p)?x+' ('+pcol(s,p).toLowerCase()+')':x)};
+const BPCOL=['Blue','Green','Yellow'];
+const pcol=(s,p)=>s&&s.mode==='beep'?BPCOL[p]||PCOL[p]:(s.pcolors||PCOL)[p]||PCOL[p];
 S.sel=S.sel||{};
 let saveT=0;const saveNow=()=>{clearTimeout(saveT);saveT=0;try{localStorage.setItem('podcoach',JSON.stringify(S))}catch(e){}};
 const save=()=>{clearTimeout(saveT);saveT=setTimeout(saveNow,300)};
 addEventListener('pagehide',saveNow);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()});
 window.claude?.hot?.snapshot?.(()=>S);
 const sess=id=>S.sessions.find(s=>s.id===id);
+const isFav=(k,id)=>!!(S.fav&&S.fav[k]&&S.fav[k].includes(id));
+function toggleFav(k,id){S.fav=S.fav||{d:[],t:[]};S.fav[k]=S.fav[k]||[];const on=!S.fav[k].includes(id);S.fav[k]=on?[...S.fav[k],id]:S.fav[k].filter(x=>x!==id);save();toast(on?'★ Added to favourites: it\'s at the top now':'Removed from favourites');return on}
+const favFirst=(k,list,id=x=>x.id)=>[...list.filter(x=>isFav(k,id(x))),...list.filter(x=>!isFav(k,id(x)))];
 const client=id=>S.clients.find(c=>c.id===id);
 
 /* toast with undo */
@@ -862,8 +881,11 @@ function start(src,opt={}){
   if(s.mode==='duel'){const per=Math.max(1,Math.floor(s.pods/2)),n=s.random||20,base=[];for(let k=0;k<n;k++){let q;do{q=rnd(per)}while(per>1&&q===base[k-1]);base.push(q)}
     R.dp=[0,1].map(p=>({steps:base.map(q=>p*per+q),si:0,prevT:0,splits:[],done:null,err:0}));R.clients=[R.client,opt.client2||''];
     const nm=R.clients.map((id,p)=>client(id)?.name||pcol(s,p));if(nm[0]===nm[1])nm.forEach((x,p)=>{if(x!==pcol(s,p))nm[p]=x+' ('+pcol(s,p).toLowerCase()+')'});R.dpNames=nm}
+  if(s.mode==='beep'&&bpN(s)>1){const n=bpN(s);R.bpl=Array.from({length:n},()=>({miss2:0,shHit:true,done:null,hits:0,out:false,outAt:null}));
+    R.clients=[R.client,...(opt.clients||[opt.client2!==undefined?opt.client2:S.sel.client2,opt.client3!==undefined?opt.client3:S.sel.client3])].slice(0,n).map(x=>x||'');R.bpNames=plNames(s,R.clients)}
+  if(s.mode==='beep'){R.bw=new Map();const n=bpN(s);for(let k=0;k<n;k++)bWait(n>1?2*k:0,n>1?COLORS[pcol(s,k)]:COLORS[s.colors[0]])}
   if(s.mode==='steps'){if(s.random>0||!s.steps?.length){const n=s.random||10,st=[];for(let k=0;k<n;k++){let p;do{p=rnd(s.pods)}while(s.pods>1&&p===st[k-1]?.p);st.push({p,c:null})}R.steps=st}else R.steps=s.steps.filter(x=>x.p<s.pods)}
-  $('run-name').textContent=s.name;$('run-who').textContent=s.mode==='duel'?R.dpNames.join(' vs '):client(R.client)?.name||'No client';
+  $('run-name').textContent=s.name;$('run-who').textContent=s.mode==='duel'?R.dpNames.join(' vs '):R.bpl?R.bpNames.join(' · '):client(R.client)?.name||'No client';
   $('st-hits-l').textContent=s.mode==='memory'?'Patterns':s.mode==='steps'?'Step':s.mode==='duel'?'Lights hit':s.mode==='beep'?'Shuttles':'Hits';
   $('st-avg').parentElement.querySelector('small').textContent=s.mode==='steps'?'Last split':'Avg ms';
   R.tcol=null;showTarget(null);
@@ -991,9 +1013,20 @@ function duelHit(i,now){const e=R.lit.get(i);if(!e||e.t!=='p')return;const d=R.d
     if(R.dp.every(x=>x.done!=null))later(()=>finish(true),1200);return}
   duelLight(e.p)}
 const SPL=[7,8,8,9,9,10,10,11,11,11,12,12,13,13,13,14,14,15,15,16,16],kmh=l=>8+.5*l;
+const bStay=c=>c===COLORS.Red?COLORS.White:COLORS.Red;
+function bWait(i,col){R.bw.set(i,bStay(col));setPod(i,R.bw.get(i))}
+function bWaitOff(){for(const i of R.bw.keys())setPod(i,null);R.bw.clear()}
+function bBlink(d){const from=Math.max(0,d-1200);for(let t=from,on=false;t<d-120;t+=300,on=!on){const o=on;later(()=>{if(!R||!R.bw)return;for(const [i,c] of R.bw)setPod(i,o?c:null)},t)}}
 function beepStart(){const s=R.s;R.lv=Math.max(1,Math.min(21,s.startLevel||1));R.sh=0;R.miss2=0;R.bp=1;R.t0=performance.now();R.done=null;beepShuttle()}
-function beepShuttle(){if(!R||R.phase!=='work')return;const s=R.s,d=(s.dist||20)/(kmh(R.lv)/3.6)*1000,i=R.bp;R.bp=s.pods>1?1-R.bp:0;
-  light(i,COLORS[pickCol(i)],'go');beep(1000,.12);R.shHit=false;
+function beepShuttle(){if(!R||R.phase!=='work')return;const s=R.s,d=(s.dist||10)/(kmh(R.lv)/3.6)*1000,i=R.bp;
+  bWaitOff();
+  if(R.bpl){R.bp=1-R.bp;R.bpl.forEach((p,k)=>{if(p.out)return;p.shHit=false;light(2*k+i,COLORS[pcol(s,k)],'p',k)});beep(1000,.12);stats();bBlink(d);
+    R.tm.b=setTimeout(()=>{if(!R||R.phase!=='work')return;let miss=false;
+      R.bpl.forEach((p,k)=>{if(p.out||p.shHit)return;unlight(2*k+i);miss=true;R.miss++;p.miss2++;if(p.miss2>=(s.strike||2)){p.out=true;p.outAt=[R.lv,R.sh+1];if(R.bpl.some(q=>!q.out))say(R.bpNames[k]+' is out')}});
+      if(miss)beep(200,.3);stats();if(R.bpl.every(p=>p.out)){say('Test over');return finish(true)}
+      R.sh++;if(R.sh>=SPL[R.lv-1]){R.lv++;R.sh=0;if(R.lv>21)return finish(true);beep(1200,.1);later(()=>beep(1200,.1),180);later(()=>beep(1200,.1),360);say('Level '+R.lv)}
+      beepShuttle()},d);return}R.bp=s.pods>1?1-R.bp:0;
+  light(i,COLORS[pickCol(i)],'go');beep(1000,.12);R.shHit=false;bBlink(d);
   R.tm.b=setTimeout(()=>{if(!R||R.phase!=='work')return;
     if(!R.shHit){unlight(i);R.miss++;R.miss2++;beep(200,.3);stats();if(R.miss2>=(s.strike||2)){say('Test over');return finish(true)}}
     R.sh++;if(R.sh>=SPL[R.lv-1]){R.lv++;R.sh=0;if(R.lv>21)return finish(true);beep(1200,.1);later(()=>beep(1200,.1),180);later(()=>beep(1200,.1),360);say('Level '+R.lv)}
@@ -1004,7 +1037,8 @@ function hit(i,podMs){
   if(s.mode==='steps'){if(R.phase==='work'||R.phase==='arm'){stepHit(i,now);stats()}return}
   if(R.phase!=='work')return;
   if(s.mode==='duel'){duelHit(i,now);return stats()}
-  if(s.mode==='beep'){const e=R.lit.get(i);if(!e)return;unlight(i);R.shHit=true;R.miss2=0;R.done=[R.lv,R.sh+1];counted(podMs>0&&podMs<60000?podMs:now-e.at);stats();return}
+  if(s.mode==='beep'&&R.bpl){const e=R.lit.get(i);if(!e||e.t!=='p')return;const p=R.bpl[e.p];unlight(i);bWait(i,e.col);p.shHit=true;p.miss2=0;p.done=[R.lv,R.sh+1];p.hits++;counted(podMs>0&&podMs<60000?podMs:now-e.at);stats();return}
+  if(s.mode==='beep'){const e=R.lit.get(i);if(!e)return;unlight(i);bWait(i,e.col);R.shHit=true;R.miss2=0;R.done=[R.lv,R.sh+1];counted(podMs>0&&podMs<60000?podMs:now-e.at);stats();return}
   if(s.mode==='memory'){memTap(i);return stats()}
   const e=R.lit.get(i);if(!e){const L=R.late;  // a tap that arrives just after the light timed out still counts
     if(L&&L.ids.includes(i)&&now-L.t<300){L.ids=L.ids.filter(x=>x!==i);R.miss=Math.max(0,R.miss-1);R.lateSaved=(R.lateSaved||0)+1;
@@ -1024,18 +1058,20 @@ function stats(){const r=R.rts,s=R.s;
     $('st-players').innerHTML=R.dp.map((d,p)=>`<div><b><span class="dot" style="background:${COLORS[pcol(s,p)]}"></span>${esc(R.dpNames[p])}</b><span>${d.done!=null?'Done · '+(d.done/1000).toFixed(2)+' s':d.si+' of '+n}</span></div>`).join('');return}
   $('st-best').previousElementSibling.textContent='Best ms';$('st-miss').previousElementSibling.textContent='Miss/wrong';
   $('st-hits').textContent=R.hits;$('st-avg').textContent=r.length?ms(avg(r)):'–';$('st-best').textContent=r.length?ms(Math.min(...r)):'–';$('st-miss').textContent=`${R.miss}/${R.err}`;
-  $('st-players').innerHTML=R.ph.map((p,k)=>`<div><b><span class="dot" style="background:${COLORS[pcol(s,k)]}"></span>${pcol(s,k)}</b><span>${p.hits} hits · ${p.rts.length?ms(avg(p.rts))+' ms':'–'}</span></div>`).join('')+(s.mode==='memory'?`<div><b>Pattern length</b><span>${R.memLen}</span></div><div><b>${!R.mem?'Next pattern coming':R.mem.show?'Watch the pods…':'Your turn'}</b><span>${R.mem&&!R.mem.show?`${R.mem.pos} of ${R.mem.pat.length} tapped`:''}</span></div>`:'')+(s.mode==='beep'&&R.lv?`<div><b>Level ${R.lv}, shuttle ${R.sh+1} of ${SPL[R.lv-1]}</b><span>${kmh(R.lv).toFixed(1)} km/h</span></div>`:'')}
+  $('st-players').innerHTML=R.ph.map((p,k)=>`<div><b><span class="dot" style="background:${COLORS[pcol(s,k)]}"></span>${pcol(s,k)}</b><span>${p.hits} hits · ${p.rts.length?ms(avg(p.rts))+' ms':'–'}</span></div>`).join('')+(s.mode==='memory'?`<div><b>Pattern length</b><span>${R.memLen}</span></div><div><b>${!R.mem?'Next pattern coming':R.mem.show?'Watch the pods…':'Your turn'}</b><span>${R.mem&&!R.mem.show?`${R.mem.pos} of ${R.mem.pat.length} tapped`:''}</span></div>`:'')+(R.bpl?R.bpl.map((p,k)=>`<div><b><span class="dot" style="background:${COLORS[pcol(s,k)]}"></span>${esc(R.bpNames[k])}</b><span>${p.out?'Out · level '+(p.done?p.done.join('.'):'–'):p.miss2?'Missed '+p.miss2+' in a row':p.done?'Level '+p.done.join('.'):'Ready'}</span></div>`).join(''):'')+(s.mode==='beep'&&R.lv?`<div><b>Level ${R.lv}, shuttle ${R.sh+1} of ${SPL[R.lv-1]}</b><span>${kmh(R.lv).toFixed(1)} km/h</span></div>`:'')}
 const better=(kind,a,b)=>kind==='time'?a<b:a>b;
 function scoreText(h){return h.kind==='time'?(h.score/1000).toFixed(2)+' s':h.kind==='level'?h.result:h.hits+' hits'}
 function finish(done){
   clearInterval(tickT);clearLights();keepAwake(false);const r=R.rts,s=R.s;
   if(s.mode==='duel')return duelFinish(done);
+  if(R.bpl)return beepFinish(done);
   const kind=s.mode==='steps'?'time':s.mode==='beep'?'level':'hits';
   const rec={client:R.client,session:s.name,date:today(),kind,hits:R.hits,miss:R.miss,err:R.err,avg:kind==='hits'&&r.length?Math.round(avg(r)):null,best:kind==='hits'&&r.length?Math.round(Math.min(...r)):null,rounds:R.rh.slice(0,R.round)};
   if(R.testId){rec.test=R.testId;if(R.variant)rec.variant=R.variant}
+  if(s.mode==='memory'&&typeof memLevel==='function'){const lv=memLevel(s);if(lv)rec.level=lv}
   let bi=-1;
   if(kind==='time'&&R.times.length){bi=R.times.indexOf(Math.min(...R.times));rec.score=Math.round(R.times[bi]);rec.splits=R.allSplits[bi].map(Math.round);rec.result=(rec.score/1000).toFixed(2)+' s'}
-  if(kind==='level'&&R.done){rec.score=R.done[0]*100+R.done[1];rec.result=`Level ${R.done[0]}.${R.done[1]}`;rec.dist=R.hits*(s.dist||20);rec.vo2=Math.round((5.857*kmh(R.done[0])-19.458)*10)/10}
+  if(kind==='level'&&R.done){rec.score=R.done[0]*100+R.done[1];rec.result=`Level ${R.done[0]}.${R.done[1]}`;rec.dist=R.hits*(s.dist||10);rec.vo2=Math.round((5.857*kmh(R.done[0])-19.458)*10)/10}
   const has=kind==='hits'?R.hits>0:rec.score!=null;
   const c=client(R.client),prev=c?S.history.filter(h=>h.client===c.id&&h.session===s.name&&(h.kind||'hits')===kind):[];
   const saveIt=c&&has;if(saveIt){S.history.push(rec);save()}
@@ -1090,6 +1126,26 @@ function duelFinish(done){const s=R.s,n=R.dp[0].steps.length,saved=[];
   if(first)S.sel.client=first.c.id;
   R=null;$('v-run').hidden=true;$('tabbar').hidden=false;$('top').hidden=false;document.querySelector('main').hidden=false;
   say(done?(tie?'It is a tie':w.name+' wins'):'');show('result',false);try{history.replaceState({v:'result'},'')}catch(e){}}
+function beepFinish(done){const s=R.s,saved=[];
+  const pl=R.bpl.map((p,k)=>({k,col:pcol(s,k),name:R.bpNames[k],c:client(R.clients[k]),lv:p.done,score:p.done?p.done[0]*100+p.done[1]:null,hits:p.hits,out:p.out}));
+  for(const x of pl){if(!x.c||x.score==null)continue;const prev=S.history.filter(h=>h.client===x.c.id&&h.session===s.name&&h.kind==='level'&&h.score!=null);x.pb=prev.length&&prev.every(h=>x.score>h.score);
+    const rec={client:x.c.id,session:s.name,date:today(),kind:'level',hits:x.hits,miss:0,err:0,avg:null,best:null,rounds:[x.hits],score:x.score,result:`Level ${x.lv[0]}.${x.lv[1]}`,dist:x.hits*(s.dist||10),vo2:Math.round((5.857*kmh(x.lv[0])-19.458)*10)/10,players:pl.length};
+    if(R.testId)rec.test=R.testId;S.history.push(rec);if(!saved.includes(x.c.name))saved.push(x.c.name)}
+  if(saved.length)save();
+  const order=pl.slice().sort((a,b)=>(b.score??-1)-(a.score??-1)),w=order[0];
+  const tie=w.score!=null&&order[1].score===w.score,head=w.score==null?'Nobody scored':tie?'It’s a tie!':esc(w.name)+' wins!';
+  const badges=pl.filter(x=>x.pb).map(x=>'New best for '+esc(x.name));
+  const facts=pl.map(x=>[`<span class="dot" style="background:${COLORS[x.col]}"></span> ${esc(x.name)}`,x.lv?'Level '+x.lv.join('.'):'–']);if(facts.length<3)facts.push(['Distance',(w.hits*(s.dist||10))+' m']);
+  const extra=`<div class="panel stack"><h3>Results</h3><div class="players">${order.map(x=>`<div><b><span class="dot" style="background:${COLORS[x.col]}"></span>${esc(x.name)}</b><span>${x.lv?'Level '+x.lv.join('.')+' · '+x.hits+' shuttles · '+x.hits*(s.dist||10)+' m':'no shuttles'}</span></div>`).join('')}</div></div>`;
+  const first=pl.find(x=>x.c);
+  $('res-main').innerHTML=`<div class="hero" style="--m:${MCOL.beep}"><span class="muted">${esc(s.name)}</span><h2>${done?head:'Stopped early'}</h2>
+    <div><div class="big">${w.lv?w.lv.join('.'):'–'}</div><b>${w.lv?'best level reached':'no result'}</b></div>${badges.length?`<div class="row">${badges.map(b=>`<span class="badge">${b}</span>`).join('')}</div>`:''}</div>
+    <div class="facts" style="grid-template-columns:repeat(3,minmax(0,1fr))">${facts.map(([a,b])=>`<div class="fact"><small>${a}</small><b>${b}</b></div>`).join('')}</div>`;
+  $('res-side').innerHTML=`${extra}<p class="note">${saved.length?'Saved to '+saved.map(esc).join(', ')+"'s results.":'No clients picked, so this wasn\'t saved.'}</p>
+    <button class="btn go huge" id="again">Go again</button><div class="row"><button class="btn" data-go="${R.testId?'test':'drill'}">Back to ${R.testId?'test':'drill'}</button>${first?`<button class="btn ghost" id="see-client">See ${esc(first.c.name)}'s progress</button>`:''}</div>`;
+  if(first)S.sel.client=first.c.id;
+  R=null;$('v-run').hidden=true;$('tabbar').hidden=false;$('top').hidden=false;document.querySelector('main').hidden=false;
+  say(done?(tie?'It is a tie':w.score!=null?w.name+' wins':''):'');show('result',false);try{history.replaceState({v:'result'},'')}catch(e){}}
 let stopT;$('stop').onclick=()=>{if(!R)return;const b=$('stop');if(b.dataset.arm){clearTimeout(stopT);delete b.dataset.arm;b.textContent='Stop';finish(false)}else{b.dataset.arm=1;b.textContent='Tap again to stop';stopT=setTimeout(()=>{delete b.dataset.arm;b.textContent='Stop'},2500)}};
 $('go').onclick=()=>quickThen(()=>start());
 $('res-side').onclick=e=>{if(e.target.id==='again'&&lastRun)start(lastRun.src,lastRun.opt);if(e.target.id==='see-client'){S.sel.view=S.sel.client;save();show('clients')}};
@@ -1115,11 +1171,11 @@ function renderHome(){
   const cats=['All',...new Set(Object.values(CAT))].filter(c=>c==='All'||S.sessions.some(s=>CAT[s.mode]===c));
   if(!cats.includes(cat))cat='All';
   $('cats').innerHTML=cats.map(c=>`<button class="chip" data-cat="${c}" aria-pressed="${c===cat}">${c}</button>`).join('');
-  const list=S.sessions.filter(s=>cat==='All'||CAT[s.mode]===cat);
-  $('d-grid').innerHTML=list.map(s=>`<button class="tcard dcard" data-id="${esc(s.id)}" style="--m:${MCOL[s.mode]}">${cardArt(s)}<span class="tx"><span class="tag">${CAT[s.mode]}</span><h3>${esc(s.name)}</h3><span class="kind">${MODES[s.mode]} · ${s.mode==='steps'||s.mode==='beep'?s.pods+' pods':`${s.pods} pods · ${s.rounds} × ${s.work} s`}</span></span></button>`).join('')||'<p class="muted">No drills here yet.</p>';
+  const list=favFirst('d',S.sessions.filter(s=>cat==='All'||CAT[s.mode]===cat));
+  $('d-grid').innerHTML=list.map(s=>`<button class="tcard dcard${isFav('d',s.id)?' faved':''}" data-id="${esc(s.id)}" style="--m:${MCOL[s.mode]}">${cardArt(s)}<span class="fav" role="button" data-fav="${esc(s.id)}" aria-label="${isFav('d',s.id)?'Remove from':'Add to'} favourites" aria-pressed="${isFav('d',s.id)}">${isFav('d',s.id)?'★':'☆'}</span><span class="tx"><span class="tag">${CAT[s.mode]}</span><h3>${esc(s.name)}</h3><span class="kind">${MODES[s.mode]} · ${s.mode==='steps'||s.mode==='beep'?s.pods+' pods':`${s.pods} pods · ${s.rounds} × ${s.work} s`}</span></span></button>`).join('')||'<p class="muted">No drills here yet.</p>';
 }
 $('cats').onclick=e=>{const b=e.target.closest('[data-cat]');if(b){cat=b.dataset.cat;renderHome()}};
-$('d-grid').onclick=e=>{const b=e.target.closest('[data-id]');if(b){S.sel.session=b.dataset.id;save();show('drill')}};
+$('d-grid').onclick=e=>{const f=e.target.closest('[data-fav]');if(f){e.stopPropagation();if(toggleFav('d',f.dataset.fav))scrollTo({top:0,behavior:'smooth'});renderHome();return}const b=e.target.closest('[data-id]');if(b){S.sel.session=b.dataset.id;save();show('drill')}};
 $('d-new').onclick=()=>{const s=heal({id:uid(),name:'New drill',mode:'random',...DEF});S.sessions.push(s);S.sel.session=s.id;save();show('edit')};
 
 /* ---------- Drill setup ---------- */
@@ -1131,20 +1187,28 @@ function renderDrill(){
   const f=[['Pods',s.pods],['Rounds',`${s.rounds} × ${s.work} s`],['Rest',s.rest+' s'],[s.mode==='clearall'?'Time to clear':'Light stays on',lightText(s)],['Gap between lights',s.dmax?(s.dmin===s.dmax?secs(s.dmin):`${+(s.dmin/1000).toFixed(1)}–${secs(s.dmax)}`):'none'],['Total time',fmt(total(s))]];
   if(s.mode==='multi')f[3]=['Players',s.players];
   if(s.mode==='steps')f.splice(0,6,['Pods',s.pods],['Steps',s.random>0?s.random+' random':(s.steps||[]).length],['Runs',s.rounds],['Rest',s.rest+' s'],['Countdown',(s.ready??3)+' s'],['Score','total time']);
-  if(s.mode==='beep')f.splice(0,6,['Pods',s.pods],['Distance',(s.dist||20)+' m'],['Start level',s.startLevel||1],['Ends after',(s.strike||2)+' misses'],['Levels','21'],['Score','level']);
+  if(s.mode==='beep')f.splice(0,6,['Pods',s.pods],['Distance',(s.dist||10)+' m'],['Start level',s.startLevel||1],['Ends after',(s.strike||2)+' misses'],['Levels','21'],['Score','level']);
   if(s.endHits>0)f[5]=['Round ends at',s.endHits+' hits'];
   $('dr-facts').innerHTML=f.map(([a,b])=>`<div class="fact"><small>${a}</small><b>${b}</b></div>`).join('');
   $('run-client').innerHTML='<option value="">No client (don\'t save)</option>'+S.clients.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
   $('run-client').value=client(S.sel.client)?S.sel.client:'';
   $('t-sound').setAttribute('aria-pressed',!!S.sound);$('t-voice').setAttribute('aria-pressed',!!S.voice);
   $('go-hit').hidden=s.mode!=='steps';
+  const lv=$('dr-level');lv.hidden=s.mode!=='memory'&&s.mode!=='beep';$('run-client-l').textContent=bpN(s)>1?`Player 1 (${pcol(s,0).toLowerCase()}): who's running?`:'Who\'s training?';
+  if(s.mode==='beep'){lv.innerHTML=bpPanel(s,S.podOrder.length);lv.querySelectorAll('[data-bpc]').forEach(x=>{const v=S.sel[x.dataset.bpc==='1'?'client2':'client3'];x.value=client(v)?v:''})}
+  if(s.mode==='memory'){const cur=memLevel(s);lv.innerHTML=`<b>Level</b><div class="seg lv3">${['easy','medium','hard'].map(k=>`<button type="button" data-lv="${k}" aria-pressed="${cur===k}">${MPRE[k][0]}<small>${MSUB[k]}</small></button>`).join('')}</div><p class="note">${cur?(cur==='expert'?'Expert level (set in Edit settings).':'Changing the level changes this drill for next time too.'):'Custom settings. Pick a level to reset them.'}</p>`}
+  $('dr-fav').textContent=isFav('d',s.id)?'★ Favourite':'☆ Favourite';$('dr-fav').setAttribute('aria-pressed',isFav('d',s.id));
   renderPodStrip();renderPlace();
 }
+const setBp=(s,k)=>{s.bplayers=k;if(k>1)s.pods=2*k;else if(s.pods>2)s.pods=2;save()};
+$('dr-level').onchange=e=>{const k=e.target.dataset.bpc;if(k==null)return;S.sel[k==='1'?'client2':'client3']=e.target.value;save()};
+$('dr-level').onclick=e=>{const p=e.target.closest('[data-bpl]');if(p){const s=sess(S.sel.session);setBp(s,+p.dataset.bpl);renderDrill();return}const b=e.target.closest('[data-lv]');if(!b)return;const s=sess(S.sel.session);memSet(s,'mpreset',b.dataset.lv);save();renderDrill();toast(`Level: ${MPRE[b.dataset.lv][0]}`)};
 $('go-hit').onclick=()=>quickThen(()=>start(null,{onHit:true}));
 $('run-client').onchange=e=>{S.sel.client=e.target.value;save()};
 $('t-sound').onclick=()=>{S.sound=!S.sound;save();renderDrill()};
 $('t-voice').onclick=()=>{S.voice=!S.voice;save();renderDrill();if(S.voice)say('Voice coach on')};
 $('v-drill').addEventListener('click',e=>{const a=e.target.dataset.act;if(!a)return;const s=sess(S.sel.session);
+  if(a==='fav'){toggleFav('d',s.id);renderDrill();return}
   if(a==='edit')show('edit');
   if(a==='dup'){const c={...s,id:uid(),name:s.name+' copy'};S.sessions.push(c);S.sel.session=c.id;save();show('edit');toast('Copy made. Change what you like.')}
   if(a==='del'){const idx=S.sessions.indexOf(s);S.sessions.splice(idx,1);save();show('home');toast(`Deleted "${s.name}"`,()=>{S.sessions.splice(idx,0,s);save();renderHome()})}});
@@ -1192,14 +1256,16 @@ function renderEdit(){
   </div><div class="panel"><b>Summary</b><p class="muted">${MODES[m]} · ${s.pods} pods · ${s.rounds} × ${s.work} s with ${s.rest} s rest · light ${lightText(s)} · total ${fmt(total(s))}</p></div>`;
   $('ed').innerHTML=h;
 }
-const MPRE={veryeasy:['Very easy',3,2,1400,'pod',1],easy:['Easy',3,2,1000,'pod'],medium:['Medium',4,3,700,'pod'],hard:['Hard',5,4,500,'one'],expert:['Expert',6,5,350,'one']};
+const MPRE={easy:['Easy',3,2,1400,'pod',1,[2,90,60,5]],medium:['Medium',4,3,1000,'pod',1,[2,75,45,4]],hard:['Hard',5,4,700,'pod',0,[2,60,30,3]],expert:['Expert',6,5,450,'one',0,[3,60,30,3]]};
+const MSUB={easy:'3 pods · slow · extra help',medium:'4 pods · steady · extra help',hard:'5 pods · quicker · no help',expert:'6 pods · fast · one colour'};
+const memLevel=s=>{const spd=s.dmin||700,own=s.cmode==='pod';return Object.keys(MPRE).find(k=>{const p=MPRE[k];return s.pods===p[1]&&(s.memStart||3)===p[2]&&spd===p[3]&&(p[4]==='pod')===own&&!!p[5]===!!s.memAssist})};
 const ALLC=['Red','Blue','Green','Yellow','Cyan','Magenta','Orange','White'];
-function renderMem(s){const spd=s.dmin||700,own=s.cmode==='pod',pre=Object.keys(MPRE).find(k=>{const p=MPRE[k];return s.pods===p[1]&&(s.memStart||3)===p[2]&&spd===p[3]&&(p[4]==='pod')===own&&!!p[5]===!!s.memAssist});
+function renderMem(s){const spd=s.dmin||700,own=s.cmode==='pod',pre=memLevel(s);
   const btn=(k,v,l,on,sub)=>`<button type="button" data-set="${k}" data-v="${v}" aria-pressed="${on}">${l}${sub?`<small style="display:block;font-weight:400;opacity:.75">${sub}</small>`:''}</button>`;
   $('ed').innerHTML=`<label class="lab" for="ed-name">Drill name<input type="text" id="ed-name" value="${esc(s.name)}"></label>
   <div class="sec"><h3>Drill type</h3><div class="modes">${Object.keys(MODES).map(k=>`<button type="button" class="mode" data-set="mode" data-v="${k}" aria-pressed="${k===s.mode}" style="--m:${MCOL[k]}"><span class="mini"><i class="on" style="--c:${MCOL[k]}"></i></span><b>${MODES[k]}</b></button>`).join('')}</div></div>
   <div class="panel sec"><h3>1 · Difficulty</h3><p class="muted">Pick a level to set everything at once, or fine-tune below.</p>
-    <div class="seg seg2">${Object.entries(MPRE).map(([k,p])=>btn('mpreset',k,p[0],pre===k,p[5]?`${p[1]} pods · slow · extra help`:`${p[1]} pods · starts at ${p[2]}`)).join('')}</div>
+    <div class="seg seg2">${Object.entries(MPRE).map(([k,p])=>btn('mpreset',k,p[0],pre===k,MSUB[k])).join('')}</div>
     ${pre?'':'<p class="muted" style="margin-top:8px">Custom settings</p>'}</div>
   <div class="panel sec"><h3>2 · The pattern</h3>
     ${field('Number of pods','More pods = harder to remember',stepper('pods',s.pods,2,12,1))}
@@ -1225,7 +1291,7 @@ function renderMem(s){const spd=s.dmin||700,own=s.cmode==='pod',pre=Object.keys(
     ${field('Get-ready countdown','',stepper('ready',s.ready??3,0,30,1,'s'))}
   </div>
   <div class="panel"><b>Summary</b><p class="muted">${s.pods} pods flash a pattern of ${s.memStart||3}, ${(spd/1000)} s per flash, ${own?'each pod in its own colour':'all '+s.colors[0].toLowerCase()}. Tap it back in order; right = one longer, wrong = ${s.memFail==='short'?'one shorter':'same length again'}.${s.memAssist?' Extra help is on.':''} ${s.rounds} × ${s.work} s · total ${fmt(total(s))}. Score: patterns completed and longest pattern.</p></div>`}
-function memSet(s,k,v){if(k==='mpreset'){const p=MPRE[v];s.pods=p[1];s.memStart=p[2];s.dmin=s.dmax=p[3];s.memAssist=!!p[5];memSet(s,'memcol',p[4]);return}
+function memSet(s,k,v){if(k==='mpreset'){const p=MPRE[v];s.pods=p[1];s.memStart=p[2];s.dmin=s.dmax=p[3];s.memAssist=!!p[5];[s.rounds,s.work,s.rest,s.ready]=p[6];s.memFail='same';memSet(s,'memcol',p[4]);return}
   if(k==='memAssist'){s.memAssist=v==='1';return}
   if(k==='memspd'){s.dmin=s.dmax=+v;return}
   if(k==='memcol'){if(v==='pod'){s.colors=ALLC.slice();s.cmode='pod'}else{s.colors=[s.colors.find(c=>c!=='White')||'Blue'];s.cmode='one'}return}
@@ -1245,7 +1311,7 @@ function renderEdit2(s){const m=s.mode;
     h+=`</div><div class="panel sec"><h3>Timing</h3>${field('Number of pods','',stepper('pods',s.pods,1,12,1))}${field('Runs','Repeat the whole sequence; the best run is your score',stepper('rounds',s.rounds,1,10,1))}${field('Rest between runs','',stepper('rest',s.rest,0,600,5,'s'))}${field('Get-ready countdown','For Start now. Start on hit has no countdown.',stepper('ready',s.ready??3,0,30,1,'s'))}</div>`;
     if(s.random>0)h+=`<div class="panel sec"><h3>Colours</h3><div class="field" style="display:grid;gap:10px"><div><b>Light colours</b><small>Tap one or more</small></div>${mswatch('colors',s.colors)}</div></div>`;
   }else{
-    h+=`<div class="panel sec"><h3>Beep test</h3>${field('Distance between pods','The pace is worked out from this',stepper('dist',s.dist||20,5,30,1,'m'))}${field('Start at level','',stepper('startLevel',s.startLevel||1,1,21,1))}${field('Misses in a row to end','',stepper('strike',s.strike||2,1,5,1))}${field('Number of pods','2 for shuttles; 1 if you run out and back to the same pod',stepper('pods',s.pods,1,2,1))}${field('Get-ready countdown','',stepper('ready',s.ready??5,0,30,1,'s'))}</div>
+    h+=`<div class="panel sec"><h3>Beep test</h3>${field('Distance between pods','The pace is worked out from this',stepper('dist',s.dist||10,5,30,1,'m'))}${field('Start at level','',stepper('startLevel',s.startLevel||1,1,21,1))}${field('Misses in a row to end','',stepper('strike',s.strike||2,1,5,1))}${field('Players','Each player gets their own 2 pods',stepper('bplayers',bpN(s),1,3,1))}${bpN(s)>1?'':field('Number of pods','2 for shuttles; 1 if you run out and back to the same pod',stepper('pods',s.pods,1,2,1))}${field('Get-ready countdown','',stepper('ready',s.ready??5,0,30,1,'s'))}</div>
     <div class="panel sec"><h3>Colours</h3><div class="field" style="display:grid;gap:10px"><div><b>Light colours</b><small>Tap one or more</small></div>${mswatch('colors',s.colors)}</div>${s.colors.length>1?field('How the colours are used','',seg('cmode',Object.entries(CMODES),s.cmode==='one'?'random':s.cmode).replace('class="seg"','class="seg seg2"')):''}</div>`;
   }
   $('ed').innerHTML=h}
@@ -1255,7 +1321,7 @@ $('ed').addEventListener('click',e=>{const s=sess(S.sel.session),t=e.target.clos
   if(d.sdel!=null){s.steps.splice(+d.sdel,1);save();renderEdit()}
   if(d.sadd){const l=s.steps[s.steps.length-1];s.steps.push({p:(l.p+1)%s.pods,c:'Red'});save();renderEdit()}
   if(d.set==='sorder'){s.random=d.v==='rand'?(s.random||20):0;save();renderEdit()}});
-function fix(s){if(s.mode==='steps'&&Array.isArray(s.steps))s.steps.forEach(x=>{if(x.p>=s.pods)x.p=s.pods-1});if(s.dmax<s.dmin)s.dmax=s.dmin;if(s.mode==='multi'&&s.pods<(s.players||2))s.pods=s.players||2;if(s.mode==='find'&&s.lit>=s.pods)s.lit=0;save();renderEdit()}
+function fix(s){if(s.mode==='steps'&&Array.isArray(s.steps))s.steps.forEach(x=>{if(x.p>=s.pods)x.p=s.pods-1});if(s.dmax<s.dmin)s.dmax=s.dmin;if(s.mode==='multi'&&s.pods<(s.players||2))s.pods=s.players||2;if(s.mode==='find'&&s.lit>=s.pods)s.lit=0;if(s.mode==='beep'){if(bpN(s)>1)s.pods=2*bpN(s);else if(s.pods>2)s.pods=2}save();renderEdit()}
 function setStep(el,v){const s=sess(S.sel.session),d=el.dataset,sc=+d.scale,st=+d.st;
   v=Math.round(v/st)*st;v=Math.min(+d.max,Math.max(+d.min,v));v=+(v*sc).toFixed(3);s[d.k]=v;
   if(d.k==='dmin'&&s.mode==='memory')s.dmax=v;
@@ -1306,12 +1372,13 @@ function testDecor(t){const L=t.layout||[],st=(t.steps||[]).map(a=>Array.isArray
   if(t.mode==='duel')cap=`${HAND} Race! Red vs blue, tap your own lights ${CLOCK}`;
   else if(t.mode==='gonogo')cap=`${YES} Tap ${c0.toLowerCase()}   ${NO} Don't tap ${((t.dcolors||['Red'])[0]).toLowerCase()}`;
   else if(t.id==='t-plank')cap=`${MUSCLE} Hold a plank and tap the light ${HAND}`;
-  else if(t.mode==='beep')cap=`${RUN} Run to the light before the next beep!`;
+  else if(t.mode==='beep')cap=t.bplayers>1?`${RUN} ${t.bplayers} players: run to your colour on the beep!`:`${RUN} Run to the light before the next beep!`;
   else if(t.kind==='time'&&!t.random)cap=`${RUN} Follow the arrows, tap every light ${CLOCK}`;
   else if(t.random)cap=`${HAND} Tap each light as fast as you can ${CLOCK}`;
   else cap=`${HAND} Tap as many lights as you can!`;
   const x={...t,cap,emo:e,mark:{},pc:{},dim:[]},n=L.length;
   if(t.mode==='duel'){x.pc={...t.pc};x.mark[1]='PLAYER 1';x.mark[4]='PLAYER 2';[1,4].forEach(i=>{const h=handAt(L,i);if(h)e.push(h)})}
+  else if(t.mode==='beep'&&t.bplayers>1){x.pc={...t.pc};for(let k=0;k<t.bplayers;k++)x.dim.push(2*k)}
   else if(t.kind==='time'||t.mode==='beep'){const s0=st[0]?st[0].p:0;if(L[s0])e.push([L[s0][0]-15,L[s0][1]+4,RUN,12])}
   else if(t.mode==='gonogo'){const a=0,b=n-1;x.pc[b]=(t.dcolors||['Red'])[0];x.mark[a]=YES+' TAP';x.mark[b]=NO+' NO';x.dim=L.map((_,i)=>i).filter(i=>i!==a&&i!==b);const h=handAt(L,a);if(h)e.push(h)}
   else{const on=Math.min(1,n-1);x.dim=L.map((_,i)=>i).filter(i=>i!==on);x.mark[on]='TAP ME';const h=handAt(L,on);if(h)e.push(h)}
@@ -1328,19 +1395,23 @@ function drillDecor(t,s){const L=t.layout,e=[],m=s.mode,C=(s.colors||['Blue'])[0
   else if(m==='memory'){cap=`${EYES} Watch the lights, then copy them! ${BRAIN}`}
   else if(m==='multi'){cap=`${RUN} Race! Tap YOUR colour first`;for(const k in mk)mk[k]=mk[k].replace('P','PLAYER ')}
   else if(m==='steps'){cap=s.random>0?`${HAND} Tap each light as fast as you can ${CLOCK}`:`${RUN} Follow the arrows, fast as you can ${CLOCK}`;const f=(s.steps||[])[0];if(f&&!s.random)e.push([L[f.p][0]-13,L[f.p][1]+4,RUN,12])}
-  else if(m==='beep'){cap=`${RUN} Run to the light before the beep!`;e.push([80,80,RUN,13])}
+  else if(m==='beep'){cap=bpN(s)>1?`${RUN} ${bpN(s)} players: run to your colour on the beep!`:`${RUN} Run to the light before the beep!`;e.push([80,80,RUN,13])}
   t.cap=cap;t.emo=e;return t}
 function podsLay(n){if(n<=6)return arcLay(n);const a=Math.ceil(n/2),b=n-a,row=(k,m,x0,x1,y)=>[Math.round(x0+(x1-x0)*(m>1?k/(m-1):.5)),y];
   return[...Array.from({length:a},(_,k)=>row(k,a,18,142,86)),...Array.from({length:b},(_,k)=>row(k,b,30,130,56))]}
 const cardArt=s=>drillArt(s,true).replace('viewBox="0 0 160 100"','viewBox="0 -36 160 136"').replace(/<rect width="160" height="100"/g,'<rect y="-36" width="160" height="136"');
 function drillPT(s){const n=Math.max(1,Math.min(12,s.pods|0)),C=(s.colors&&s.colors.length?s.colors:['Blue']),t={id:'d:'+s.id,ground:'gym',layout:podsLay(n),colors:[C[0]],pc:{}};
   if(s.mode==='home')t.layout=[[80,88],...(n>1?arcLay(n-1).map(([x,y])=>[x,y-26]):[])];
-  if(s.mode==='beep')t.layout=[[24,74],[136,74]].slice(0,Math.max(2,n));
+  if(s.mode==='beep'){const P=bpN(s);t.layout=P>1?beepLay(P):[[24,74],[136,74]].slice(0,Math.max(2,n));if(P>1)for(let i=0;i<2*P;i++)t.pc[i]=pcol(s,i>>1)}
   if(s.mode==='steps'&&Array.isArray(s.steps)&&!s.random)t.steps=s.steps;
   for(let i=0;i<n;i++){if(s.mode==='multi')t.pc[i]=pcol(s,i%(s.players||2));else if(s.cmode==='pod'||s.mode==='clearall')t.pc[i]=C[i%C.length]}
   return t}
 const placeT=()=>cur==='test'?test(S.sel.test):cur==='drill'&&sess(S.sel.session)?drillPT(sess(S.sel.session)):null;
 const placeEl=()=>$(cur==='test'?'ts-place':'dr-place');
+function bpPanel(s,podsHave){const n=bpN(s),opts=$('run-client').innerHTML;
+  return `<b>Players</b><div class="seg lv3">${[1,2,3].map(k=>`<button type="button" data-bpl="${k}" aria-pressed="${n===k}">${k} player${k>1?'s':''}<small>${k*2} pods</small></button>`).join('')}</div>
+  <p class="note">${n>1?`Everyone runs to the same beeps, each in their own lane with their own colour.${podsHave&&podsHave<n*2?` <b>You have ${podsHave} pods connected; ${n} players need ${n*2}.</b>`:''}`:'Up to 3 players with 6 pods: each player gets 2 pods.'}</p>
+  ${[1,2].filter(k=>k<n).map(k=>`<label class="lab">Player ${k+1} (${pcol(s,k).toLowerCase()}): who's running?<select data-bpc="${k}">${opts}</select></label>`).join('')}`}
 function drillArt(s,noTap){const n=Math.max(1,Math.min(12,s.pods|0)),m=s.mode,C=(s.colors&&s.colors.length?s.colors:['Blue']),all=[...Array(n).keys()];
   const t={id:'d'+s.id,ground:'gym',layout:drillPT(s).layout,colors:[C[0]],dim:[],mark:{},pc:{}};
   const only=(on)=>{t.dim=all.filter(i=>!on.includes(i))};
@@ -1355,7 +1426,8 @@ function drillArt(s,noTap){const n=Math.max(1,Math.min(12,s.pods|0)),m=s.mode,C=
     only(seq);t.steps=seq.map(i=>({p:i,c:s.cmode==='pod'?C[i%C.length]:C[0]}));seq.forEach((i,k)=>t.mark[i]=String(k+1))}
   else if(m==='multi'){const P=s.players||2,on=all.filter(i=>i%Math.max(1,Math.floor(n/P))===0).slice(0,P);only(on);on.forEach((i,p)=>{t.pc[i]=pcol(s,p);t.mark[i]='P'+(p+1)})}
   else if(m==='steps'){const st=(Array.isArray(s.steps)?s.steps:[]).slice(0,8);if(s.random>0){only([]);t.mark[Math.floor(n/2)]='RANDOM'}else{t.steps=st;if(st[0])t.mark[st[0].p]='START'}}
-  else if(m==='beep'){t.layout=[[24,74],[136,74]];t.steps=[{p:0,c:C[0]},{p:1,c:C[0]},{p:0,c:C[0]}];t.label=`<text x="80" y="62" text-anchor="middle" font-size="7" font-weight="800" fill="#fff" font-family="Barlow,sans-serif">${s.dist||20} m</text>`}
+  else if(m==='beep'&&bpN(s)>1){const P=bpN(s);t.layout=beepLay(P);only([...Array(P).keys()].map(k=>2*k+1));for(let k=0;k<P;k++)t.pc[2*k+1]=pcol(s,k);t.label=`<text x="80" y="${60-(P-1)*11.5-12}" text-anchor="middle" font-size="7" font-weight="800" fill="#fff" font-family="Barlow,sans-serif">${s.dist||10} m</text>`}
+  else if(m==='beep'){t.layout=[[24,74],[136,74]];t.steps=[{p:0,c:C[0]},{p:1,c:C[0]},{p:0,c:C[0]}];t.label=`<text x="80" y="62" text-anchor="middle" font-size="7" font-weight="800" fill="#fff" font-family="Barlow,sans-serif">${s.dist||10} m</text>`}
   t.tap=!noTap;if(noTap)t.id='c'+s.id;return art(drillDecor(t,s))}
 function howTo(s){const n=s.pods,w=`${s.rounds} round${s.rounds>1?'s':''} of ${s.work} s`,lt=s.timeout>0?`If it isn't hit within ${secs(s.timeout)}, it moves on and counts as a miss.`:'It stays on until it is hit.';
   const C=(s.colors||['Blue']).join(', ').toLowerCase(),D=(s.dcolors||['Red']).join(', ').toLowerCase();
@@ -1368,15 +1440,15 @@ function howTo(s){const n=s.pods,w=`${s.rounds} round${s.rounds>1?'s':''} of ${s
    memory:[`Place ${n} pods in a row or circle where the client can see them all.`,`Watch: the pods flash a pattern of ${s.memStart||3}${s.cmode==='pod'?', each pod in its own colour':''}.`,`Wait for "YOUR TURN" and 3 rising beeps${s.memAssist?', and all pods glow softly':''}. Then tap the same pods in the same order; each right tap flashes green.`,s.memAssist?'Stuck? After 5 s the next pod blinks as a hint. Wrong: it shows the right pod, then the same pattern again.':'Right: all green and the next pattern is one longer. Wrong: all red, then a new pattern.',`Score: patterns completed and the longest pattern, over ${w}.`],
    multi:[`Place ${n} pods between ${s.players||2} players.`,'Each player has their own colour; their pods light at the same time.','Race to hit your colour; the next one lights straight away.',`Score: hits per player over ${w}.`],
    steps:[`Place ${n} pods as shown on the map.`,s.random>0?`${s.random} pods light in a random order, one after another.`:`Pods light in the order shown (${(s.steps||[]).length} steps).`,'Hit each one as fast as you can; the clock stops on the last hit.','Score: total time, with a time for every step.'],
-   beep:[`Place 2 pods ${s.dist||20} m apart.`,'Run to the lit pod and hit it before the next one lights.','Each level the pace gets faster.',`The test ends after ${s.strike||2} misses in a row. Score: level reached and estimated VO2 max.`]})[s.mode]||[HELP[s.mode]]}
+   beep:[bpN(s)>1?`Each player gets 2 pods, ${s.dist||10} m apart, in their own lane (${bpN(s)*2} pods in total).`:`Place 2 pods ${s.dist||10} m apart.`,`At the beep the pod at the other end lights${bpN(s)>1?' in your colour':''}. Run to it and hit it.`,'Then wait: the pod you just hit turns red. Red means stay. When it starts blinking, get ready.','Red goes off and the far pod lights: GO, run back.','Each level the beeps come faster.',bpN(s)>1?`A player is out after ${s.strike||2} misses in a row. The last one running wins. Score: level reached and estimated VO2 max.`:`The test ends after ${s.strike||2} misses in a row. Score: level reached and estimated VO2 max.`]})[s.mode]||[HELP[s.mode]]}
 const KIND={time:'Timed test',level:'Level test',hits:'Score test'};
 const clockIco='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#27d3f0" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M10 2.5h4"/></svg>';
 function testBest(t){const h=S.history.filter(x=>x.test===t.id&&x.score!=null||x.test===t.id&&t.kind==='hits');if(!h.length)return null;
   return h.reduce((a,b)=>!a?b:t.kind==='time'?(b.score<a.score?b:a):t.kind==='level'?(b.score>a.score?b:a):(b.hits>a.hits?b:a),null)}
 function renderTests(){const q=($('t-search').value||'').toLowerCase();
-  $('t-grid').innerHTML=TESTS.filter(t=>!t.hide).filter(t=>!q||(t.name+' '+t.goals.join(' ')+(t.pair?' 2 players duo race':'')).toLowerCase().includes(q)).map(t=>{const b=testBest(t);return `<button class="tcard" data-t="${t.id}">${art(testDecor(t))}<span class="tx"><h3>${t.name}</h3><span class="kind">${clockIco}${KIND[t.kind]}${t.pair?' · 1–2 players':''}${b?` · <b class="best">Best ${esc(scoreText(b))}</b>`:''}</span></span>${t.pop?'<span class="pop">POPULAR</span>':''}</button>`}).join('')||'<p class="muted">No tests match.</p>'}
+  $('t-grid').innerHTML=favFirst('t',TESTS.filter(t=>!t.hide)).filter(t=>!q||(t.name+' '+t.goals.join(' ')+(t.pair?' 2 players duo race':'')).toLowerCase().includes(q)).map(t=>{const b=testBest(t);return `<button class="tcard${isFav('t',t.id)?' faved':''}" data-t="${t.id}">${art(testDecor(t))}<span class="fav" role="button" data-fav="${t.id}" aria-label="${isFav('t',t.id)?'Remove from':'Add to'} favourites" aria-pressed="${isFav('t',t.id)}">${isFav('t',t.id)?'★':'☆'}</span><span class="tx"><h3>${t.name}</h3><span class="kind">${clockIco}${KIND[t.kind]}${t.pair?' · 1–2 players':''}${b?` · <b class="best">Best ${esc(scoreText(b))}</b>`:''}</span></span>${t.pop?'<span class="pop">POPULAR</span>':''}</button>`}).join('')||'<p class="muted">No tests match.</p>'}
 $('t-search').oninput=renderTests;
-$('t-grid').onclick=e=>{const b=e.target.closest('[data-t]');if(b){const id=b.dataset.t;S.sel.test=S.pairSel?.[id]||id;save();show('test')}};
+$('t-grid').onclick=e=>{const f=e.target.closest('[data-fav]');if(f){e.stopPropagation();if(toggleFav('t',f.dataset.fav))scrollTo({top:0,behavior:'smooth'});renderTests();return}const b=e.target.closest('[data-t]');if(b){const id=b.dataset.t;S.sel.test=S.pairSel?.[id]||id;save();show('test')}};
 const ICO={pods:'<svg viewBox="0 0 24 24"><ellipse cx="12" cy="14" rx="8.5" ry="4.5"/><path d="M3.5 14v-2.5c0-2.5 3.8-4.5 8.5-4.5s8.5 2 8.5 4.5V14"/></svg>',hits:'<svg viewBox="0 0 24 24"><path d="M9 11V5a1.5 1.5 0 0 1 3 0v5M12 10V4a1.5 1.5 0 0 1 3 0v6M15 10V6a1.5 1.5 0 0 1 3 0v7c0 4-2.5 7-6 7-3 0-4.5-1.5-6.5-5L4 12a1.5 1.5 0 0 1 2.5-1.5L9 13"/></svg>',levels:'<svg viewBox="0 0 24 24"><path d="M3 19h5v-5h5V9h5V4h3"/></svg>',time:'<svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M10 2.5h4"/></svg>',out:'<svg viewBox="0 0 24 24"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/></svg>'};
 function renderTest(){const t=test(S.sel.test);if(!t)return show('tests');const s=normal(t);
   $('ts-art').innerHTML=art({...testDecor(t),tap:1})+'<button class="back" data-go="tests"><span class="ar">←</span>Tests</button>';
@@ -1393,10 +1465,13 @@ function renderTest(){const t=test(S.sel.test);if(!t)return show('tests');const 
     <div><h4>Test information</h4><div class="info">${info.map(([i,a,b])=>`<div><i>${i}</i><span>${a}${b?`<small>${b}</small>`:''}</span></div>`).join('')}</div></div>${st}`;
   $('ts-client').innerHTML='<option value="">No client (don\'t save)</option>'+S.clients.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
   $('ts-client').value=client(S.sel.client)?S.sel.client:'';
-  const pr=t.pair&&TESTS.find(x=>x.id===t.pair);$('ts-players').hidden=!pr;
+  const pr=t.pair&&TESTS.find(x=>x.id===t.pair),bn=t.mode==='beep'?(t.bplayers||1):0;$('ts-players').hidden=!pr&&!bn;
+  if(bn)$('ts-players').innerHTML=`<b>Players</b><div class="seg lv3">${[1,2,3].map(k=>`<button type="button" data-bpt="${k}" aria-pressed="${bn===k}">${k} player${k>1?'s':''}<small>${k*2} pods</small></button>`).join('')}</div><p class="note">${bn>1?'Each player gets their own 2 pods in a lane. Same beeps for everyone; the last one running wins.':'Up to 3 players with 6 pods: each player gets 2 pods.'}${bn>1&&S.podOrder.length&&S.podOrder.length<bn*2?` <b>You have ${S.podOrder.length} pods connected; ${bn} players need ${bn*2}.</b>`:''}</p>`;
   if(pr){const two=t.mode==='duel',solo=two?pr:t;$('ts-players').innerHTML=`<b>Players</b><div class="seg seg2"><button type="button" data-pl="${solo.id}" aria-pressed="${!two}">1 player</button><button type="button" data-pl="${two?t.id:pr.id}" aria-pressed="${two}">2 players</button></div><p class="note">${two?'6 pods: 3 each. Same 20 lights for both, fastest wins.':'4 pods in a square. Pick 2 players to race someone.'}</p>`}
-  const duel=t.mode==='duel';$('ts-client-l').textContent=duel?'Player 1 (red): who\'s testing?':'Station 1: who\'s testing?';$('ts-client2w').hidden=!duel;$('ts-copy').hidden=duel;
-  if(duel){$('ts-client2').innerHTML=$('ts-client').innerHTML;$('ts-client2').value=client(S.sel.client2)?S.sel.client2:'';duelWarn(t)}
+  const duel=t.mode==='duel',many=duel||bn>1;$('ts-client-l').textContent=many?`Player 1 (${pcol(t,0).toLowerCase()}): who's testing?`:'Station 1: who\'s testing?';$('ts-client2w').querySelector('span').textContent=`Player 2 (${pcol(t,1).toLowerCase()}): who's testing?`;$('ts-client2w').hidden=!many;$('ts-copy').hidden=many;
+  $('ts-client3w').hidden=bn<3;$('ts-duel-warn').hidden=true;
+  if(many){$('ts-client2').innerHTML=$('ts-client').innerHTML;$('ts-client2').value=client(S.sel.client2)?S.sel.client2:'';if(duel)duelWarn(t)}
+  if(bn>2){$('ts-client3').innerHTML=$('ts-client').innerHTML;$('ts-client3').value=client(S.sel.client3)?S.sel.client3:''}
   $('ts-hit').hidden=t.mode!=='steps';$('ts-hit').nextElementSibling.hidden=t.mode!=='steps';
   const rows=S.history.filter(x=>x.test===t.id&&(x.variant||'')===(t.vkey||'')&&(x.score!=null||t.kind==='hits'));const best={};
   for(const r of rows){const k=r.client,b=best[k];const v=t.kind==='hits'?r.hits:r.score;if(!b||(t.kind==='time'?v<b.v:v>b.v))best[k]={v,r}}
@@ -1461,10 +1536,10 @@ const endDrag=e=>{if(!drag)return;const d=drag;drag=null;d.g?.remove();
   if(s&&selReal!=null&&!e.target.closest('.chipp')){assign(selReal,+s.dataset.slot);return}
   if(s&&selReal!=null){assign(selReal,+s.dataset.slot)}}));
 $('ts-client').onchange=e=>{S.sel.client=e.target.value;save()};
-$('ts-players').onclick=e=>{const b=e.target.closest('[data-pl]');if(!b||b.getAttribute('aria-pressed')==='true')return;const id=b.dataset.pl,base=TESTS.find(x=>x.id===id);
+$('ts-players').onclick=e=>{const p=e.target.closest('[data-bpt]');if(p){S.tbp={...(S.tbp||{}),[S.sel.test]:+p.dataset.bpt};save();renderTest();return}const b=e.target.closest('[data-pl]');if(!b||b.getAttribute('aria-pressed')==='true')return;const id=b.dataset.pl,base=TESTS.find(x=>x.id===id);
   S.sel.test=id;S.pairSel=S.pairSel||{};const root=base.hide?base.pair:id;S.pairSel[root]=id;save();renderTest();scrollTo(0,0)};
-$('ts-client2').onchange=e=>{S.sel.client2=e.target.value;save()};
-const runTest=onHit=>{const t=test(S.sel.test);start({...t,name:t.name+(t.vkey?` (${t.vkey})`:'')},{onHit,client2:S.sel.client2||'',testId:t.id,variant:t.vkey||'',map:S.podOrder.length?placeMap(t):null})};
+$('ts-client2').onchange=e=>{S.sel.client2=e.target.value;save()};$('ts-client3').onchange=e=>{S.sel.client3=e.target.value;save()};
+const runTest=onHit=>{const t=test(S.sel.test);start({...t,name:t.name+(t.vkey?` (${t.vkey})`:'')},{onHit,client2:S.sel.client2||'',client3:S.sel.client3||'',testId:t.id,variant:t.vkey||'',map:S.podOrder.length?placeMap(t):null})};
 $('ts-now').onclick=()=>quickThen(()=>runTest(false));$('ts-hit').onclick=()=>quickThen(()=>runTest(true));
 function lightFor(d,col,ms=2000){btWrite(d,colorBytes(col));clearTimeout(d.lfT);d.lfT=setTimeout(()=>{if(!R)btWrite(d,colorBytes(null))},ms)}
 function pingSpot(el){el.classList.add('ping');setTimeout(()=>el.classList.remove('ping'),900)}
