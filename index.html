@@ -204,12 +204,20 @@ select,input[type=text],textarea,.inp{font:16px Barlow,sans-serif;color:var(--in
 .banner{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;text-align:center}
 .banner b{font:700 clamp(48px,12vw,96px)/1 "Barlow Condensed",sans-serif;text-shadow:0 4px 30px #000}
 .banner small{display:block;font-size:18px;color:var(--mute);margin-top:6px}
+.banner.btop{place-items:start center;padding-top:12px}.banner.btop>div{background:#0b1430e6;border-radius:18px;padding:10px 18px;box-shadow:0 6px 24px #000a}
+.banner.btop b{font-size:clamp(34px,9vw,60px)}.banner.btop small{font-size:17px;color:#dfe6ff}
+.banner.turn>div{border:3px solid var(--act);animation:turnp 1.1s ease-in-out infinite}.banner.turn b{color:var(--act)}
+.banner.good>div{border:3px solid #2ee66b}.banner.bad>div{border:3px solid #ff5a6a}
+@keyframes turnp{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--act) 30%,transparent),0 6px 24px #000a}}
+.pod.ready{box-shadow:0 10px 0 -2px #0a0b0d,inset 0 2px 0 #4a525c,0 0 0 4px var(--act);animation:podr 1.2s ease-in-out infinite}
+@keyframes podr{50%{box-shadow:0 10px 0 -2px #0a0b0d,inset 0 2px 0 #4a525c,0 0 0 9px color-mix(in srgb,var(--act) 45%,transparent)}}
+@media (prefers-reduced-motion:reduce){.banner.turn>div,.pod.ready{animation:none}}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .stat{background:var(--panel);border-radius:12px;padding:8px 10px}
 .stat small{display:block;font-size:13px;color:var(--mute)}
 .stat{display:flex;flex-direction:column;justify-content:space-between}
 #ed-done{align-self:center}
-.field .seg button{white-space:nowrap;padding:10px 12px}
+.field .seg button{white-space:nowrap;padding:10px 12px}.seg button small{white-space:normal}
 .stat .num{font-size:30px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .players{display:grid;gap:6px}
 .players div{display:flex;justify-content:space-between;gap:10px;background:var(--panel);border-radius:10px;padding:8px 12px}
@@ -461,6 +469,7 @@ const EXTRA=[
   {id:'s5',name:'Find the green',mode:'find',pods:4,lit:0,rounds:3,work:30,rest:30,dmin:400,dmax:1200,timeout:2500,color:'Green',dcolor:'Red',dpct:30,endHits:0},
   {id:'s6',name:'Home base shuttle',mode:'home',pods:4,rounds:4,work:30,rest:30,dmin:0,dmax:300,timeout:0,color:'Cyan',dcolor:'Red',dpct:30,endHits:0},
   {id:'s7',name:'Two-player race',mode:'multi',pods:4,players:2,rounds:3,work:30,rest:30,dmin:300,dmax:900,timeout:3000,color:'Red',dcolor:'Red',dpct:30,endHits:0},
+  {id:'s9',name:'Memory · easy (seniors)',mode:'memory',pods:3,memStart:2,memAssist:true,rounds:2,work:90,rest:60,ready:5,dmin:1400,dmax:1400,timeout:0,color:'Yellow',colors:['Red','Blue','Green','Yellow','Cyan','Magenta','Orange','White'],cmode:'pod',dcolor:'Red',dpct:30,endHits:0},
   {id:'s8',name:'Memory pattern',mode:'memory',pods:4,memStart:3,rounds:2,work:60,rest:30,dmin:600,dmax:600,timeout:0,color:'Yellow',dcolor:'Red',dpct:30,endHits:0}];
 const SAMPLE={
   sessions:[
@@ -537,6 +546,7 @@ if(!S.v2){S.v2=1;for(const x of EXTRA)if(!S.sessions.some(y=>y.id===x.id))S.sess
 if(!Array.isArray(S.podOrder))S.podOrder=[];
 if(!S.v3){S.v3=1;S.sound=true;S.voice=false}
 S.sessions.forEach(heal);
+if(!S.v6){S.v6=1;const x=EXTRA.find(e=>e.id==='s9');if(x&&!S.sessions.some(y=>y.id==='s9'))S.sessions.splice(Math.max(0,S.sessions.findIndex(y=>y.id==='s8')),0,JSON.parse(JSON.stringify(x)))}
 if(!S.v5){S.v5=1;for(const h of S.history||[])if(h.session==='Box reaction · 2 players')h.session='Box reaction test · 2 players';if(S.sel.test==='t-box2'){S.pairSel={...(S.pairSel||{}),'t-box':'t-box2'}}}
 if(!S.v4){S.v4=1;const f=S.sessions.find(x=>x.id==='s5');if(f&&f.lit===3)f.lit=0}
 for(const s of S.sessions)for(const k in DEF)if(s[k]==null)s[k]=DEF[k];
@@ -824,7 +834,7 @@ function renderArena(n,lay){
 function setPod(i,col){const el=podEls[i];if(el){el.classList.toggle('on',!!col);if(col)el.style.setProperty('--c',col)}
   const d=podDev(R&&R.map?R.map[i]:i);if(d)btWrite(d,colorBytes(col))}
 $('grid').addEventListener('pointerdown',e=>{const p=e.target.closest('.pod');if(!p)return;e.preventDefault();if(R&&(R.phase==='work'||R.phase==='arm'))hit(+p.dataset.i)});
-function banner(big,small){$('banner').innerHTML=big?`<div><b>${esc(big)}</b>${small?`<small>${esc(small)}</small>`:''}</div>`:''}
+function banner(big,small,cls){$('banner').className='banner'+(cls?' '+cls:'');$('banner').innerHTML=big?`<div><b>${esc(big)}</b>${small?`<small>${esc(small)}</small>`:''}</div>`:''}
 
 /* ---------- Sound, voice, screen ---------- */
 let ac=null,wake=null;
@@ -867,7 +877,7 @@ function light(i,col,t,p){R.lit.set(i,{t,p,col,at:performance.now()});setPod(i,c
 function unlight(i){R.lit.delete(i);clearTimeout(R.tm[i]);setPod(i,null)}
 function clearLights(){
   clearTimeout(R.lt);for(const k in R.tm)clearTimeout(R.tm[k]);for(const k in R.ptm)clearTimeout(R.ptm[k]);R.fx.forEach(clearTimeout);
-  R.tm={};R.ptm={};R.fx=[];R.lit.clear();R.mem=null;for(let i=0;i<R.s.pods;i++)setPod(i,null)}
+  R.tm={};R.ptm={};R.fx=[];R.lit.clear();R.mem=null;podEls.forEach(e=>e.classList.remove('ready'));for(let i=0;i<R.s.pods;i++)setPod(i,null)}
 function later(fn,ms){const t=setTimeout(fn,ms);R.fx.push(t);return t}
 const working=()=>R&&R.phase==='work'&&performance.now()<R.end;
 function tick(){
@@ -929,20 +939,40 @@ function lightPlayer(p){
     const i=free[rnd(free.length)];beep(700+p*150,.08);light(i,COLORS[pcol(s,p)],'p',p);
     if(s.timeout>0)R.tm[i]=setTimeout(()=>{if(!working()||R.lit.get(i)?.p!==p)return;unlight(i);R.ph[p].miss++;R.miss++;R.late={ids:[i],t:performance.now(),p};stats();lightPlayer(p)},s.timeout)},delay(s));
 }
-function showPattern(){
-  if(!working())return;const s=R.s,n=s.pods,len=R.memLen,pat=[];
-  for(let k=0;k<len;k++){let i;do{i=rnd(n)}while(n>1&&i===pat[k-1]);pat.push(i)}
-  R.mem={pat,pos:0,show:true};stats();const gap=Math.max(350,s.dmin||600);
-  banner('Watch',`Pattern of ${len}`);
-  pat.forEach((i,k)=>{later(()=>{if(working())setPod(i,COLORS[pickCol(i)])},k*gap);later(()=>setPod(i,null),k*gap+gap*.6)});
-  later(()=>{if(!R||!R.mem)return;R.mem.show=false;R.mem.at=performance.now();banner('');beep(1000,.15);stats()},len*gap);
+/* memory: Watch -> pattern -> YOUR TURN (pods glow softly = tap these) */
+const DIM='#2a2a2a';
+function memBanner(big,small,cls){banner(big,small,'btop'+(cls?' '+cls:''))}
+function memReady(on){if(!R)return;const s=R.s;for(let k=0;k<s.pods;k++){const el=podEls[k];if(el)el.classList.toggle('ready',!!on);
+  if(!R.lit.has(k)){const d=podDev(R.map?R.map[k]:k);if(d)btWrite(d,colorBytes(on?DIM:null))}}}
+function memSet1(i,col){setPod(i,col);const el=podEls[i];if(el&&col)el.classList.remove('ready')}
+function memRest(i){if(!R)return;if(R.mem&&!R.mem.show&&R.s.memAssist){const el=podEls[i];setPod(i,null);if(el)el.classList.add('ready');const d=podDev(R.map?R.map[i]:i);if(d)btWrite(d,colorBytes(DIM))}else setPod(i,null)}
+function memHint(m){clearTimeout(R.tm.mh);if(!R.s.memAssist)return;R.tm.mh=setTimeout(()=>{if(!R||R.mem!==m||m.show||!working())return;const i=m.pat[m.pos];
+  memSet1(i,COLORS[pickCol(i)]);later(()=>{if(R&&R.mem===m)memRest(i)},700);memBanner('Psst…',`Pod ${i+1} is next`,'turn');memHint(m)},5000)}
+function showPattern(replay){
+  if(!working())return;const s=R.s,n=s.pods,len=R.memLen,easy=!!s.memAssist;
+  let pat=replay&&R.lastPat&&R.lastPat.length===len?R.lastPat:[];
+  if(pat!==R.lastPat){for(let k=0;k<len;k++){let i;do{i=rnd(n)}while(n>1&&i===pat[k-1]);pat.push(i)}}
+  R.lastPat=pat;R.mem={pat,pos:0,show:true};memReady(false);stats();
+  const gap=Math.max(350,s.dmin||600),lead=easy?1600:900;
+  memBanner('👀 Watch',`${replay?'Same pattern again · ':''}${len} lights`);say(replay?'Watch again':'Watch');beep(600,.12);
+  pat.forEach((i,k)=>{later(()=>{if(working())setPod(i,COLORS[pickCol(i)])},lead+k*gap);later(()=>setPod(i,null),lead+k*gap+gap*.65)});
+  later(()=>{if(!R||!R.mem)return;const m=R.mem;m.show=false;m.at=performance.now();
+    memBanner('👆 Your turn',`Tap the ${len} lights in the same order`,'turn');say('Your turn');
+    beep(800,.1);later(()=>beep(1000,.1),130);later(()=>beep(1300,.18),260);
+    if(easy)memReady(true);memHint(m);stats()},lead+len*gap+150);
 }
 function memTap(i){
-  const m=R.mem;if(!m||m.show)return;const s=R.s;
-  if(m.pat[m.pos]===i){setPod(i,COLORS.White);later(()=>{if(R&&R.mem===m)setPod(i,null)},180);m.pos++;
-    if(m.pos===m.pat.length){R.mem=null;beep(1400,.15);const ended=counted(performance.now()-m.at);
-      if(!ended){R.memLen=Math.min(12,R.memLen+1);later(()=>{for(let k=0;k<s.pods;k++)setPod(k,COLORS.Green)},200);later(()=>{for(let k=0;k<s.pods;k++)setPod(k,null)},700);later(showPattern,1300)}}}
-  else{R.err++;R.mem=null;beep(200,.3);if(s.memFail==='short')R.memLen=Math.max(2,R.memLen-1);setPod(i,COLORS.Red);for(let k=0;k<s.pods;k++)setPod(k,COLORS.Red);later(()=>{for(let k=0;k<s.pods;k++)setPod(k,null)},600);later(showPattern,1400)}
+  const m=R.mem;if(!m||m.show)return;const s=R.s,easy=!!s.memAssist;clearTimeout(R.tm.mh);
+  if(m.pat[m.pos]===i){memSet1(i,COLORS.Green);later(()=>{if(R&&R.mem===m)memRest(i)},250);m.pos++;
+    memBanner('👆 Your turn',`${m.pos} of ${m.pat.length} ✓`,'turn');memHint(m);
+    if(m.pos===m.pat.length){R.mem=null;memReady(false);beep(1400,.15);const ended=counted(performance.now()-m.at);
+      if(!ended){R.memLen=Math.min(12,R.memLen+1);memBanner('✅ Well done!','Next one is a bit longer','good');say('Well done');
+        later(()=>{for(let k=0;k<s.pods;k++)setPod(k,COLORS.Green)},200);later(()=>{for(let k=0;k<s.pods;k++)setPod(k,null)},800);later(showPattern,easy?2200:1500)}}}
+  else{R.err++;R.mem=null;memReady(false);beep(200,.3);const right=m.pat[m.pos];
+    if(s.memFail==='short')R.memLen=Math.max(2,R.memLen-1);
+    if(easy){memBanner('Oops!',`It was pod ${right+1}. Let's watch again`,'bad');say('Oops, watch again');setPod(i,COLORS.Red);
+      later(()=>{setPod(i,null);setPod(right,COLORS[pickCol(right)])},500);later(()=>setPod(right,null),1500);later(()=>showPattern(s.memFail!=='short'),2600)}
+    else{memBanner('✗ Wrong','New pattern coming','bad');setPod(i,COLORS.Red);for(let k=0;k<s.pods;k++)setPod(k,COLORS.Red);later(()=>{for(let k=0;k<s.pods;k++)setPod(k,null)},600);later(showPattern,1400)}}
 }
 const spotName=i=>R&&R.map&&R.map[i]>=0?`Spot ${i+1} · your pod ${R.map[i]+1}`:`Pod ${i+1}`;
 function lightStep(){const st=R.steps[R.si||0];light(st.p,COLORS[st.c||pickCol(st.p)],'go');beep()}
@@ -1162,20 +1192,20 @@ function renderEdit(){
   </div><div class="panel"><b>Summary</b><p class="muted">${MODES[m]} · ${s.pods} pods · ${s.rounds} × ${s.work} s with ${s.rest} s rest · light ${lightText(s)} · total ${fmt(total(s))}</p></div>`;
   $('ed').innerHTML=h;
 }
-const MPRE={easy:['Easy',3,2,1000,'pod'],medium:['Medium',4,3,700,'pod'],hard:['Hard',5,4,500,'one'],expert:['Expert',6,5,350,'one']};
+const MPRE={veryeasy:['Very easy',3,2,1400,'pod',1],easy:['Easy',3,2,1000,'pod'],medium:['Medium',4,3,700,'pod'],hard:['Hard',5,4,500,'one'],expert:['Expert',6,5,350,'one']};
 const ALLC=['Red','Blue','Green','Yellow','Cyan','Magenta','Orange','White'];
-function renderMem(s){const spd=s.dmin||700,own=s.cmode==='pod',pre=Object.keys(MPRE).find(k=>{const p=MPRE[k];return s.pods===p[1]&&(s.memStart||3)===p[2]&&spd===p[3]&&(p[4]==='pod')===own});
+function renderMem(s){const spd=s.dmin||700,own=s.cmode==='pod',pre=Object.keys(MPRE).find(k=>{const p=MPRE[k];return s.pods===p[1]&&(s.memStart||3)===p[2]&&spd===p[3]&&(p[4]==='pod')===own&&!!p[5]===!!s.memAssist});
   const btn=(k,v,l,on,sub)=>`<button type="button" data-set="${k}" data-v="${v}" aria-pressed="${on}">${l}${sub?`<small style="display:block;font-weight:400;opacity:.75">${sub}</small>`:''}</button>`;
   $('ed').innerHTML=`<label class="lab" for="ed-name">Drill name<input type="text" id="ed-name" value="${esc(s.name)}"></label>
   <div class="sec"><h3>Drill type</h3><div class="modes">${Object.keys(MODES).map(k=>`<button type="button" class="mode" data-set="mode" data-v="${k}" aria-pressed="${k===s.mode}" style="--m:${MCOL[k]}"><span class="mini"><i class="on" style="--c:${MCOL[k]}"></i></span><b>${MODES[k]}</b></button>`).join('')}</div></div>
   <div class="panel sec"><h3>1 · Difficulty</h3><p class="muted">Pick a level to set everything at once, or fine-tune below.</p>
-    <div class="seg seg2">${Object.entries(MPRE).map(([k,p])=>btn('mpreset',k,p[0],pre===k,`${p[1]} pods · starts at ${p[2]}`)).join('')}</div>
+    <div class="seg seg2">${Object.entries(MPRE).map(([k,p])=>btn('mpreset',k,p[0],pre===k,p[5]?`${p[1]} pods · slow · extra help`:`${p[1]} pods · starts at ${p[2]}`)).join('')}</div>
     ${pre?'':'<p class="muted" style="margin-top:8px">Custom settings</p>'}</div>
   <div class="panel sec"><h3>2 · The pattern</h3>
     ${field('Number of pods','More pods = harder to remember',stepper('pods',s.pods,2,12,1))}
     ${field('Starting pattern length','How many flashes in the first pattern',stepper('memStart',s.memStart||3,2,10,1))}
     <div class="field" style="display:grid;gap:8px"><div><b>Flash speed</b><small>How long each pod lights while showing the pattern</small></div>
-      <div class="seg seg2">${[[1000,'Slow','1 s'],[700,'Medium','0.7 s'],[500,'Fast','0.5 s'],[350,'Very fast','0.35 s']].map(([v,l,sub])=>btn('memspd',v,l,spd===v,sub)).join('')}</div></div>
+      <div class="seg seg2">${[[1400,'Very slow','1.4 s'],[1000,'Slow','1 s'],[700,'Medium','0.7 s'],[500,'Fast','0.5 s'],[350,'Very fast','0.35 s']].map(([v,l,sub])=>btn('memspd',v,l,spd===v,sub)).join('')}</div></div>
   </div>
   <div class="panel sec"><h3>3 · Colours</h3>
     <div class="seg seg2">${btn('memcol','pod','Each pod its own colour',own,'Easier: colours help you remember')}${btn('memcol','one','All the same colour',!own,'Harder: remember positions only')}</div>
@@ -1183,7 +1213,9 @@ function renderMem(s){const spd=s.dmin||700,own=s.cmode==='pod',pre=Object.keys(
   </div>
   <div class="panel sec"><h3>4 · Rules</h3>
     <div class="field" style="display:grid;gap:8px"><div><b>When the pattern is right</b><small>The next pattern is one longer (up to 12)</small></div></div>
-    <div class="field" style="display:grid;gap:8px"><div><b>After a mistake</b><small>All pods flash red, then a new pattern</small></div>
+    <div class="field" style="display:grid;gap:8px"><div><b>Extra help</b><small>Good for seniors and beginners</small></div>
+      <div class="seg seg2">${btn('memAssist','1','On',!!s.memAssist,'Pods glow when it\'s your turn, a hint after 5 s, a mistake replays the pattern')}${btn('memAssist','0','Off',!s.memAssist,'Pods stay dark, a mistake gives a new pattern')}</div></div>
+    <div class="field" style="display:grid;gap:8px"><div><b>After a mistake</b><small>${s.memAssist?'Shows the right pod, then the pattern again':'All pods flash red, then a new pattern'}</small></div>
       <div class="seg seg2">${btn('memFail','same','Same length again',s.memFail!=='short')}${btn('memFail','short','One shorter',s.memFail==='short')}</div></div>
   </div>
   <div class="panel sec"><h3>5 · Game length</h3>
@@ -1192,8 +1224,9 @@ function renderMem(s){const spd=s.dmin||700,own=s.cmode==='pod',pre=Object.keys(
     ${field('Rest between rounds','',stepper('rest',s.rest,0,600,5,'s'))}
     ${field('Get-ready countdown','',stepper('ready',s.ready??3,0,30,1,'s'))}
   </div>
-  <div class="panel"><b>Summary</b><p class="muted">${s.pods} pods flash a pattern of ${s.memStart||3}, ${(spd/1000)} s per flash, ${own?'each pod in its own colour':'all '+s.colors[0].toLowerCase()}. Tap it back in order; right = one longer, wrong = ${s.memFail==='short'?'one shorter':'same length again'}. ${s.rounds} × ${s.work} s · total ${fmt(total(s))}. Score: patterns completed and longest pattern.</p></div>`}
-function memSet(s,k,v){if(k==='mpreset'){const p=MPRE[v];s.pods=p[1];s.memStart=p[2];s.dmin=s.dmax=p[3];memSet(s,'memcol',p[4]);return}
+  <div class="panel"><b>Summary</b><p class="muted">${s.pods} pods flash a pattern of ${s.memStart||3}, ${(spd/1000)} s per flash, ${own?'each pod in its own colour':'all '+s.colors[0].toLowerCase()}. Tap it back in order; right = one longer, wrong = ${s.memFail==='short'?'one shorter':'same length again'}.${s.memAssist?' Extra help is on.':''} ${s.rounds} × ${s.work} s · total ${fmt(total(s))}. Score: patterns completed and longest pattern.</p></div>`}
+function memSet(s,k,v){if(k==='mpreset'){const p=MPRE[v];s.pods=p[1];s.memStart=p[2];s.dmin=s.dmax=p[3];s.memAssist=!!p[5];memSet(s,'memcol',p[4]);return}
+  if(k==='memAssist'){s.memAssist=v==='1';return}
   if(k==='memspd'){s.dmin=s.dmax=+v;return}
   if(k==='memcol'){if(v==='pod'){s.colors=ALLC.slice();s.cmode='pod'}else{s.colors=[s.colors.find(c=>c!=='White')||'Blue'];s.cmode='one'}return}
   if(k==='memone'){s.colors=[v];s.cmode='one';return}
@@ -1230,7 +1263,7 @@ function setStep(el,v){const s=sess(S.sel.session),d=el.dataset,sc=+d.scale,st=+
 $('ed').addEventListener('click',e=>{const s=sess(S.sel.session);
   const b=e.target.closest('[data-d]');if(b){const el=b.closest('.step');setStep(el,s[el.dataset.k]/+el.dataset.scale+(+b.dataset.d)*(+el.dataset.st));return}
   const t=e.target.closest('[data-set]');if(!t)return;const k=t.dataset.set,v=t.dataset.v;
-  if(['mpreset','memspd','memcol','memone','memFail'].includes(k)){memSet(s,k,v);save();return renderEdit()}
+  if(['mpreset','memspd','memcol','memone','memFail','memAssist'].includes(k)){memSet(s,k,v);save();return renderEdit()}
   if(k==='tmode')s.timeout=v==='hit'?0:(s.timeout||2000);
   else if(k==='emode')s.endHits=v==='hits'?(s.endHits||20):0;
   else if(k==='mode'){const was=s.mode;s.mode=v;if(v==='memory'&&was!=='memory'){s.timeout=0;s.endHits=0;memSet(s,'mpreset','medium')}if(v==='beep'){s.pods=2;s.rounds=1}if(v==='steps')s.rounds=Math.min(s.rounds,3)}
@@ -1332,7 +1365,7 @@ function howTo(s){const n=s.pods,w=`${s.rounds} round${s.rounds>1?'s':''} of ${s
    clearall:[`Place ${n} pods around the client.`,'All pods light up at once.','Turn them all off as fast as possible; each full clear is one point.',`Score: clears and average time per clear over ${w}.`],
    gonogo:[`Place ${n} pods around the client.`,`Hit only ${C}. Leave ${D} alone: it goes off by itself.`,'Hitting the wrong colour counts as an error.',`Score: hits, misses and errors over ${w}.`],
    find:[`Place ${n} pods around the client.`,litN(s,n)>=n?`All ${n} pods light up at once, each in a different colour.`:`${litN(s,n)} pods light up at once, each in a different colour.`,`Find and hit the ${C} one; the others are decoys.`,`Score: hits and reaction time over ${w}.`],
-   memory:[`Place ${n} pods in a row or circle where the client can see them all.`,`Watch: the pods flash a pattern of ${s.memStart||3}${s.cmode==='pod'?', each pod in its own colour':''}.`,'Tap the same pods back in the same order. A tapped pod flashes white.','Right: all green and the next pattern is one longer. Wrong: all red, then a new pattern.',`Score: patterns completed and the longest pattern, over ${w}.`],
+   memory:[`Place ${n} pods in a row or circle where the client can see them all.`,`Watch: the pods flash a pattern of ${s.memStart||3}${s.cmode==='pod'?', each pod in its own colour':''}.`,`Wait for "YOUR TURN" and 3 rising beeps${s.memAssist?', and all pods glow softly':''}. Then tap the same pods in the same order; each right tap flashes green.`,s.memAssist?'Stuck? After 5 s the next pod blinks as a hint. Wrong: it shows the right pod, then the same pattern again.':'Right: all green and the next pattern is one longer. Wrong: all red, then a new pattern.',`Score: patterns completed and the longest pattern, over ${w}.`],
    multi:[`Place ${n} pods between ${s.players||2} players.`,'Each player has their own colour; their pods light at the same time.','Race to hit your colour; the next one lights straight away.',`Score: hits per player over ${w}.`],
    steps:[`Place ${n} pods as shown on the map.`,s.random>0?`${s.random} pods light in a random order, one after another.`:`Pods light in the order shown (${(s.steps||[]).length} steps).`,'Hit each one as fast as you can; the clock stops on the last hit.','Score: total time, with a time for every step.'],
    beep:[`Place 2 pods ${s.dist||20} m apart.`,'Run to the lit pod and hit it before the next one lights.','Each level the pace gets faster.',`The test ends after ${s.strike||2} misses in a row. Score: level reached and estimated VO2 max.`]})[s.mode]||[HELP[s.mode]]}
