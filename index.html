@@ -175,10 +175,13 @@ select,input[type=text],textarea,.inp{font:16px Barlow,sans-serif;color:var(--in
 .seg button{flex:1;border:0;background:none;border-radius:10px;padding:10px 14px;min-height:44px;font-weight:600;color:var(--mute);cursor:pointer}
 .seg2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));flex:1 1 100%}
 .seg button[aria-pressed=true]{background:var(--grad);color:#fff}
+.seg button[aria-pressed=true] small{color:#fff!important;opacity:.92!important}
+.seg button{overflow-wrap:anywhere}
 .swatch{display:flex;flex-wrap:wrap;gap:8px}
 .swatch button{--c:#fff;width:44px;height:44px;border-radius:50%;border:3px solid transparent;background:var(--c);cursor:pointer;box-shadow:inset 0 0 0 2px #0006}
 .swatch button[aria-pressed=true]::after{content:"✓";display:grid;place-items:center;height:100%;font-weight:800;color:#000;font-size:18px}
 .swatch button[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 3px var(--bg) inset,0 0 14px var(--c)}
+.typecard{display:flex;gap:12px;align-items:center;border:1.5px solid var(--m);background:#15181c;border-radius:14px;padding:12px 14px}.typecard>div{flex:1;min-width:0}.typecard b{font-size:18px}.typecard p{margin-top:2px;font-size:14px}
 .modes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:8px}
 @media(max-width:520px){.modes{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .mode{--m:#888;text-align:left;border:1px solid var(--line);background:#15181c;border-radius:14px;padding:10px 12px;cursor:pointer;display:flex;gap:10px;align-items:center;min-height:52px}
@@ -221,7 +224,7 @@ select,input[type=text],textarea,.inp{font:16px Barlow,sans-serif;color:var(--in
 .stat small{display:block;font-size:13px;color:var(--mute)}
 .stat{display:flex;flex-direction:column;justify-content:space-between}
 #ed-done{align-self:center}
-.field .seg button{white-space:nowrap;padding:10px 12px}.seg button small{white-space:normal}
+.field .seg button{white-space:normal;text-wrap:balance;padding:10px 12px}.seg{max-width:100%;min-width:0}.seg button{min-width:0}.seg button small{white-space:normal}
 .lv3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.lv3 button{font-size:17px;font-weight:800;padding:10px 6px}.lv3 button small{display:block;font-size:12px;font-weight:500;opacity:.8;margin-top:2px}
 .stat .num{font-size:30px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .players{display:grid;gap:6px}
@@ -256,6 +259,9 @@ th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);white-
 th{color:var(--mute);font-weight:500}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .scroll{overflow-x:auto}
+.hlist{display:flex;flex-direction:column}.hrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.hrow .hd{color:var(--mute);font-variant-numeric:tabular-nums;font-size:14px}.hrow .hn{min-width:0}.hrow .hn b{display:block;font-weight:600;overflow-wrap:anywhere}.hrow .hn small{display:block;color:var(--mute);font-size:13px}
+.hrow .hs{white-space:nowrap;font-variant-numeric:tabular-nums}.hx{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--mute);font-size:16px;cursor:pointer}.hx:hover{color:var(--ink);border-color:var(--ink)}
 code{background:#0e1013;padding:1px 6px;border-radius:6px;font-size:14px;overflow-wrap:anywhere}
 ol{padding-left:22px;margin:8px 0}
 li{margin-bottom:6px}
@@ -308,6 +314,7 @@ details summary{cursor:pointer;font-weight:600}
 <section id="v-edit" hidden>
   <div class="head"><button class="back" id="ed-back"><span class="ar">←</span>Back</button><button class="btn go small" id="ed-done">Save</button></div>
   <div class="stack" id="ed"></div>
+  <button class="btn go huge" id="ed-done2" style="margin-top:14px">Save drill</button>
 </section>
 
 <!-- Result -->
@@ -1232,7 +1239,7 @@ function renderHome(){
 }
 $('cats').onclick=e=>{const b=e.target.closest('[data-cat]');if(b){cat=b.dataset.cat;renderHome()}};
 $('d-grid').onclick=e=>{const f=e.target.closest('[data-fav]');if(f){e.stopPropagation();if(toggleFav('d',f.dataset.fav))scrollTo({top:0,behavior:'smooth'});renderHome();return}const b=e.target.closest('[data-id]');if(b){S.sel.session=b.dataset.id;save();show('drill')}};
-$('d-new').onclick=()=>{const s=heal({id:uid(),name:'New drill',mode:'random',...DEF});S.sessions.push(s);S.sel.session=s.id;save();show('edit')};
+$('d-new').onclick=()=>{edPick=true;const s=heal({id:uid(),name:'New drill',mode:'random',...DEF});S.sessions.push(s);S.sel.session=s.id;save();show('edit')};
 
 /* ---------- Drill setup ---------- */
 function lightText(s){return s.mode==='memory'?'shows pattern':s.timeout>0?secs(s.timeout):'until hit'}
@@ -1280,12 +1287,16 @@ const field=(label,hint,ctl)=>`<div class="field"><div><b>${label}</b>${hint?`<s
 const seg=(k,opts,curv)=>`<div class="seg">${opts.map(([v,l])=>`<button type="button" data-set="${k}" data-v="${v}" aria-pressed="${String(curv)===String(v)}">${l}</button>`).join('')}</div>`;
 const swatch=(k,curv,skip)=>`<div class="swatch">${Object.keys(COLORS).filter(c=>c!==skip).map(c=>`<button type="button" data-set="${k}" data-v="${c}" aria-pressed="${c===curv}" aria-label="${c}" style="--c:${COLORS[c]}"></button>`).join('')}</div>`;
 const mswatch=(k,sel,skip=[],p)=>`<div class="swatch">${Object.keys(COLORS).filter(c=>!skip.includes(c)).map(c=>`<button type="button" data-set="${k}" data-v="${c}"${p!=null?` data-p="${p}"`:''} aria-pressed="${sel.includes(c)}" aria-label="${c}" title="${c}" style="--c:${COLORS[c]}"></button>`).join('')}</div>`;
+let edPick=false;
+function typeSec(s){const m=s.mode;
+  if(!edPick)return `<div class="sec"><h3>Drill type</h3><div class="typecard" style="--m:${MCOL[m]}"><span class="mini"><i class="on" style="--c:${MCOL[m]}"></i></span><div><b>${MODES[m]}</b><p class="muted">${HELP[m]}</p></div><button type="button" class="btn small ghost" id="ed-chtype">Change type</button></div></div>`;
+  return `<div class="sec"><div class="row" style="justify-content:space-between"><h3>Pick a drill type</h3>${s.name!=='New drill'||S.sessions.length?'<button type="button" class="btn small ghost" id="ed-keeptype">Keep '+esc(MODES[m])+'</button>':''}</div><p class="muted">Tap the type you want. You can change it again later.</p><div class="modes">${Object.keys(MODES).map(k=>`<button type="button" class="mode" data-set="mode" data-v="${k}" aria-pressed="${k===m}" style="--m:${MCOL[k]}"><span class="mini"><i class="on" style="--c:${MCOL[k]}"></i></span><b>${MODES[k]}</b></button>`).join('')}</div><p class="muted" style="margin-top:6px">${HELP[m]}</p></div>`}
 function renderEdit(){
   const s=heal(sess(S.sel.session));if(!s)return show('home');const m=s.mode;
   if(m==='steps'||m==='beep')return renderEdit2(s);
   if(m==='memory')return renderMem(s);
   let h=`<label class="lab" for="ed-name">Drill name<input type="text" id="ed-name" value="${esc(s.name)}"></label>
-  <div class="sec"><h3>Drill type</h3><div class="modes">${Object.keys(MODES).map(k=>`<button type="button" class="mode" data-set="mode" data-v="${k}" aria-pressed="${k===m}" style="--m:${MCOL[k]}"><span class="mini">${'<i class="on" style="--c:'+MCOL[k]+'"></i>'}</span><b>${MODES[k]}</b></button>`).join('')}</div><p class="muted" style="margin-top:6px">${HELP[m]}</p></div>
+  ${typeSec(s)}
   <div class="panel sec"><h3>Lights</h3>`;
   if(m!=='memory'){
     h+=field(m==='clearall'?'Time to clear all pods':'How long a light stays on',m==='clearall'?'':'Before it moves to another pod',seg('tmode',[['hit','Until it’s hit'],['time','Set a time']],s.timeout>0?'time':'hit'));
@@ -1304,7 +1315,7 @@ function renderEdit(){
       h+=field('How the colours are used',m==='find'?'The target colour changes; it shows at the top of the screen, and Voice coach says it out loud':m==='clearall'?'One per pod turns the pods into a rainbow':'One per pod: each pod keeps the same colour all drill',seg('cmode',opts,s.cmode==='one'?'random':s.cmode).replace('class="seg"','class="seg seg2"'))}
     if(m==='gonogo'){h+=`<div class="field" style="display:grid;gap:10px"><div><b>Don't-hit colours</b><small>The distractors, one or more</small></div>${mswatch('dcolors',s.dcolors,s.colors)}</div>`;h+=field('How often a distractor shows','',stepper('dpct',s.dpct,5,90,5,'%'))}
   }
-  h+=`</div>  <div class="panel sec"><h3>Timing</h3>
+  h+=`</div>  <div class="panel sec"><h3>Pods &amp; timing</h3>
    ${field('Number of pods','',stepper('pods',s.pods,m==='multi'?(s.players||2):1,12,1))}
    ${m==='find'?field('Pods lit at once','All = every pod lights up, one is the right colour',seg('lit',[[0,'All'],...[2,3,4,5].filter(x=>x<s.pods).map(x=>[x,String(x)])],s.lit>0&&s.lit<s.pods?s.lit:0)):''}
    ${field('Rounds','',stepper('rounds',s.rounds,1,20,1))}
@@ -1323,7 +1334,7 @@ const ALLC=['Red','Blue','Green','Yellow','Cyan','Magenta','Orange','White'];
 function renderMem(s){const spd=s.dmin||700,own=s.cmode==='pod',pre=memLevel(s);
   const btn=(k,v,l,on,sub)=>`<button type="button" data-set="${k}" data-v="${v}" aria-pressed="${on}">${l}${sub?`<small style="display:block;font-weight:400;opacity:.75">${sub}</small>`:''}</button>`;
   $('ed').innerHTML=`<label class="lab" for="ed-name">Drill name<input type="text" id="ed-name" value="${esc(s.name)}"></label>
-  <div class="sec"><h3>Drill type</h3><div class="modes">${Object.keys(MODES).map(k=>`<button type="button" class="mode" data-set="mode" data-v="${k}" aria-pressed="${k===s.mode}" style="--m:${MCOL[k]}"><span class="mini"><i class="on" style="--c:${MCOL[k]}"></i></span><b>${MODES[k]}</b></button>`).join('')}</div></div>
+  ${typeSec(s)}
   <div class="panel sec"><h3>1 · Difficulty</h3><p class="muted">Pick a level to set everything at once, or fine-tune below.</p>
     <div class="seg seg2">${Object.entries(MPRE).map(([k,p])=>btn('mpreset',k,p[0],pre===k,MSUB[k])).join('')}</div>
     ${pre?'':'<p class="muted" style="margin-top:8px">Custom settings</p>'}</div>
@@ -1362,13 +1373,13 @@ function afterCols(s){s.color=s.colors[0];if(s.colors.length>1&&s.cmode==='one')
 function renderEdit2(s){const m=s.mode;
   if(m==='steps'&&!Array.isArray(s.steps))s.steps=[{p:0,c:'Blue'},{p:1,c:'Red'},{p:0,c:'Green'}];
   let h=`<label class="lab" for="ed-name">Drill name<input type="text" id="ed-name" value="${esc(s.name)}"></label>
-  <div class="sec"><h3>Drill type</h3><div class="modes">${Object.keys(MODES).map(k=>`<button type="button" class="mode" data-set="mode" data-v="${k}" aria-pressed="${k===m}" style="--m:${MCOL[k]}"><span class="mini"><i class="on" style="--c:${MCOL[k]}"></i></span><b>${MODES[k]}</b></button>`).join('')}</div><p class="muted" style="margin-top:6px">${HELP[m]}</p></div>`;
+  ${typeSec(s)}`;
   if(m==='steps'){
     h+=`<div class="panel sec"><h3>Steps</h3>${field('Order','',seg('sorder',[['set','My own order'],['rand','Random']],s.random>0?'rand':'set'))}`;
     if(s.random>0)h+=field('Number of random steps','Each run uses a new random order',stepper('random',s.random,3,100,1));
     else{h+=s.steps.map((x,k)=>`<div class="stepedit"><span class="n">${k+1}</span><label class="row" style="gap:6px">Pod<select data-sp="${k}" aria-label="Step ${k+1} pod">${Array.from({length:s.pods},(_,i)=>`<option value="${i}"${i===x.p?' selected':''}>${i+1}</option>`).join('')}</select></label><span class="swatch" style="gap:4px">${Object.keys(COLORS).map(c=>`<button type="button" data-sc="${k}" data-v="${c}" aria-pressed="${c===x.c}" aria-label="Step ${k+1} ${c}" style="--c:${COLORS[c]};width:30px;height:30px;border-width:2px"></button>`).join('')}</span>${s.steps.length>2?`<button type="button" class="btn small ghost" data-sdel="${k}" aria-label="Remove step ${k+1}">✕</button>`:''}</div>`).join('');
       h+=`<div class="row" style="padding-top:10px"><button type="button" class="btn small" data-sadd="1">+ Add step</button><span class="muted">The clock stops when the last step is hit.</span></div>`}
-    h+=`</div><div class="panel sec"><h3>Timing</h3>${field('Number of pods','',stepper('pods',s.pods,1,12,1))}${field('Runs','Repeat the whole sequence; the best run is your score',stepper('rounds',s.rounds,1,10,1))}${field('Rest between runs','',stepper('rest',s.rest,0,600,5,'s'))}${field('Get-ready countdown','For Start now. Start on hit has no countdown.',stepper('ready',s.ready??3,0,30,1,'s'))}</div>`;
+    h+=`</div><div class="panel sec"><h3>Pods &amp; timing</h3>${field('Number of pods','',stepper('pods',s.pods,1,12,1))}${field('Runs','Repeat the whole sequence; the best run is your score',stepper('rounds',s.rounds,1,10,1))}${field('Rest between runs','',stepper('rest',s.rest,0,600,5,'s'))}${field('Get-ready countdown','For Start now. Start on hit has no countdown.',stepper('ready',s.ready??3,0,30,1,'s'))}</div>`;
     if(s.random>0)h+=`<div class="panel sec"><h3>Colours</h3><div class="field" style="display:grid;gap:10px"><div><b>Light colours</b><small>Tap one or more</small></div>${mswatch('colors',s.colors)}</div></div>`;
   }else{
     h+=`<div class="panel sec"><h3>Beep test</h3>${field('Distance between pods','The pace is worked out from this',stepper('dist',s.dist||10,5,30,1,'m'))}${field('Start at level','',stepper('startLevel',s.startLevel||1,1,21,1))}${field('Misses in a row to end','',stepper('strike',s.strike||2,1,5,1))}${field('Players','Each player gets their own 2 pods',stepper('bplayers',bpN(s),1,3,1))}${bpN(s)>1?'':field('Number of pods','2 for shuttles; 1 if you run out and back to the same pod',stepper('pods',s.pods,1,2,1))}${field('Get-ready countdown','',stepper('ready',s.ready??5,0,30,1,'s'))}</div>
@@ -1392,7 +1403,7 @@ $('ed').addEventListener('click',e=>{const s=sess(S.sel.session);
   if(['mpreset','memspd','memcol','memone','memFail','memAssist'].includes(k)){memSet(s,k,v);save();return renderEdit()}
   if(k==='tmode')s.timeout=v==='hit'?0:(s.timeout||2000);
   else if(k==='emode')s.endHits=v==='hits'?(s.endHits||20):0;
-  else if(k==='mode'){const was=s.mode;s.mode=v;if(v==='memory'&&was!=='memory'){s.timeout=0;s.endHits=0;memSet(s,'mpreset','medium')}if(v==='beep'){s.pods=2;s.rounds=1}if(v==='steps')s.rounds=Math.min(s.rounds,3)}
+  else if(k==='mode'){edPick=false;const was=s.mode;s.mode=v;if(v==='memory'&&was!=='memory'){s.timeout=0;s.endHits=0;memSet(s,'mpreset','medium')}if(v==='beep'){s.pods=2;s.rounds=1}if(v==='steps')s.rounds=Math.min(s.rounds,3)}
   else if(k==='sorder')return;
   else if(k==='colors'){const has=s.colors.includes(v);if(has&&s.colors.length===1)return toast('Keep at least one colour');s.colors=has?s.colors.filter(c=>c!==v):[...s.colors,v];afterCols(s)}
   else if(k==='preset'){let c=PRESETS[v].slice();if(s.mode==='gonogo'){c=c.filter(x=>!s.dcolors.includes(x));if(!c.length)return toast('Those are all don\'t-hit colours')}s.colors=c;if(s.cmode==='one')s.cmode='random';afterCols(s)}
@@ -1404,7 +1415,8 @@ $('ed').addEventListener('click',e=>{const s=sess(S.sel.session);
 $('ed').addEventListener('change',e=>{const s=sess(S.sel.session);
   if(e.target.id==='ed-name'){s.name=e.target.value.trim()||'Untitled drill';save();return}
   const el=e.target.closest('.step');if(el){const v=parseFloat(String(e.target.value).replace(',','.'));if(isNaN(v))return renderEdit();setStep(el,v)}});
-$('ed-back').onclick=$('ed-done').onclick=()=>{const n=$('ed-name');if(n){const s=sess(S.sel.session);s.name=n.value.trim()||'Untitled drill';save()}show('drill')};
+$('ed').addEventListener('click',e=>{if(e.target.id==='ed-chtype'){edPick=true;renderEdit()}else if(e.target.id==='ed-keeptype'){edPick=false;renderEdit()}});
+$('ed-back').onclick=$('ed-done').onclick=$('ed-done2').onclick=()=>{edPick=false;const n=$('ed-name');if(n){const s=sess(S.sel.session);s.name=n.value.trim()||'Untitled drill';save()}show('drill')};
 
 /* ---------- Tests ---------- */
 function art(t){const id='a'+t.id.replace(/\W/g,''),g=t.ground||'gym',G={track:['#5a2420','#b04c3f'],field:['#16351a','#3f7d38'],gym:['#121c40','#2e4486']}[g];
@@ -1647,7 +1659,8 @@ function renderClients(){
   $('c-detail').innerHTML=`<div class="row" style="justify-content:space-between"><h2>${esc(c.name)}</h2><span class="row"><button class="btn small go" data-act="train">Train now</button><button class="btn small ghost" data-act="del">Delete</button></span></div>
     <div class="facts"><div class="fact"><small>Sessions</small><b>${h.length}</b></div><div class="fact"><small>Fastest hit</small><b>${isFinite(best)?best+' ms':'–'}</b></div><div class="fact"><small>Last trained</small><b>${h.length?esc(h[h.length-1].date.slice(5)):'–'}</b></div></div>
     ${h.length?`<div><h3>Progress</h3><p class="note">Reaction drills and timed tests: shorter bars are faster. Beep test: longer is better.</p>${trend}</div>
-    <div class="scroll"><table><thead><tr><th>Date</th><th>Drill</th><th class="n">Result</th><th class="n">Avg</th><th class="n">Best</th><th class="n">Miss</th><th></th></tr></thead><tbody>${h.slice().reverse().map(r=>`<tr><td>${esc(r.date.slice(5))}</td><td>${esc(r.session)}</td><td class="n">${esc(scoreText({kind:'hits',...r}))}</td><td class="n">${ms(r.avg)}</td><td class="n">${ms(r.best)}</td><td class="n">${r.miss}</td><td><button class="btn small ghost" data-rm="${S.history.indexOf(r)}" aria-label="Remove entry">Remove</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No sessions logged yet. Pick this client before starting a drill.</p>'}`;
+    <div class="hlist">${h.slice().reverse().map(r=>{const d=[r.avg!=null?'avg '+ms(r.avg)+' ms':'',r.best!=null?'best '+ms(r.best)+' ms':'',r.miss?r.miss+' missed':'',r.err?r.err+' wrong':''].filter(Boolean).join(' · ');
+      return `<div class="hrow"><span class="hd">${esc(r.date.slice(5))}</span><span class="hn"><b>${esc(r.session)}</b>${d?`<small>${d}</small>`:''}</span><b class="hs">${esc(scoreText({kind:'hits',...r}))}</b><button class="hx" data-rm="${S.history.indexOf(r)}" aria-label="Remove this result" title="Remove">✕</button></div>`}).join('')}</div>`:'<p class="muted">No sessions logged yet. Pick this client before starting a drill.</p>'}`;
 }
 $('c-list').onclick=e=>{const b=e.target.closest('.item');if(b){S.sel.view=b.dataset.id;save();renderClients()}};
 $('c-form').onsubmit=e=>{e.preventDefault();const n=$('c-name').value.trim();if(!n)return;const c={id:uid(),name:n};S.clients.push(c);S.sel.view=c.id;$('c-name').value='';save();renderClients();toast(`${n} added`)};
