@@ -126,6 +126,7 @@ select,input[type=text],textarea,.inp{font:16px Barlow,sans-serif;color:var(--in
 .stepedit .n{font:700 20px "Barlow Condensed";width:28px}
 .stepedit select{width:auto;min-height:44px}
 #ts-place{user-select:none;-webkit-user-select:none}
+#dr-place,#ts-place{scroll-margin-top:84px}
 .pmap{position:relative;aspect-ratio:16/10;border-radius:14px;overflow:hidden;touch-action:none}
 .pmap>svg{position:absolute;inset:0;width:100%;height:100%}
 .slot{position:absolute;transform:translate(-50%,-118%);background:none;border:0;padding:0;cursor:pointer}
@@ -134,6 +135,13 @@ select,input[type=text],textarea,.inp{font:16px Barlow,sans-serif;color:var(--in
 .slot .empty{display:inline-block;border:2px dashed #fffb;border-radius:999px;padding:4px 10px;font-size:13px;font-weight:600;color:#fff;background:#0008;white-space:nowrap}
 .slot.hl .chipp,.slot.hl .empty{background:var(--act);color:#06101f}
 .tray{display:flex;flex-wrap:wrap;gap:8px}
+.tpbox{display:grid;gap:6px;justify-items:start;border:2px solid var(--act);border-radius:14px;padding:12px 14px;background:color-mix(in srgb,var(--act) 10%,transparent)}
+.tpbox b{font:700 21px/1.2 Barlow,sans-serif;overflow-wrap:anywhere}.tpbox small{color:var(--mute);font-size:14px}
+.slot .empty.next{border:2px solid var(--act);background:var(--act);color:var(--actink);font-weight:800;animation:tpn 1s ease-in-out infinite}
+@keyframes tpn{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--act) 40%,transparent)}}
+.plkey{display:flex;flex-wrap:wrap;gap:6px 16px;font-weight:700;font-size:15px}.plkey span{display:inline-flex;align-items:center;gap:6px;min-width:0;overflow-wrap:anywhere}
+.plkey i{width:14px;height:14px;border-radius:50%;flex:none;box-shadow:0 0 0 2px #0006}
+.tpgo{display:grid;gap:6px;justify-items:start;margin-top:4px}.tpgo small{font-size:14px;color:var(--mute)}.tpgo .btn{white-space:normal;text-align:center}
 .tray .chipp.used{opacity:.45}
 .pmap.tight .slot .chipp{font-size:13px;padding:3px 7px;gap:4px}.pmap.tight .slot .chipp i{width:7px;height:7px}
 .chipp.sel{box-shadow:0 0 0 3px var(--act)}
@@ -260,6 +268,8 @@ th{color:var(--mute);font-weight:500}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .scroll{overflow-x:auto}
 .grid .lanelab{position:absolute;left:8px;transform:translateY(-50%);font:800 13px Barlow,sans-serif;color:var(--mute);background:#0008;border-radius:8px;padding:2px 6px;pointer-events:none}
+.grid .lanelab i{display:none;width:9px;height:9px;border-radius:50%;margin-right:4px}.grid.lnrdy .lanelab i{display:inline-block}.grid.lnrdy .lanelab{color:#fff}
+.banner .lnhint{font-size:15px;color:#fff;font-weight:600;text-shadow:0 0 3px #000,0 2px 10px #000;max-width:calc(100vw - 48px);margin:4px auto 0}
 .hlist{display:flex;flex-direction:column}.hrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
 .hrow .hd{color:var(--mute);font-variant-numeric:tabular-nums;font-size:14px}.hrow .hn{min-width:0}.hrow .hn b{display:block;font-weight:600;overflow-wrap:anywhere}.hrow .hn small{display:block;color:var(--mute);font-size:13px}
 .hrow .hs{white-space:nowrap;font-variant-numeric:tabular-nums}.hx{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--mute);font-size:16px;cursor:pointer}.hx:hover{color:var(--ink);border-color:var(--ink)}
@@ -559,7 +569,8 @@ const test=id=>{let t=TESTS.find(t=>t.id===id);t=t&&applyOpt(t);const n=t&&t.mod
   if(n>1){const pc={};for(let i=0;i<2*n;i++)pc[i]=BPCOL[i>>1];t={...t,bplayers:n,pods:2*n,layout:beepLay(n),pc}}
   const ln=t&&MULTI[id]?Math.max(1,Math.min(3,(S.tbp||{})[id]|0||1)):1;
   if(ln>1){const m=t.pods;t={...t,lanes:ln,lanePods:m,pods:m*ln,layout:laneLay(ln,m)}}
-  if(t&&S.cb){t=cbFix(t);if(t.pc){const M={Red:'Orange',Green:'Blue'};t.pc=Object.fromEntries(Object.entries(t.pc).map(([k,v])=>[k,M[v]||v]))}}return t};
+  if(t&&S.cb){t=cbFix(t);if(t.pc){const M={Red:'Orange',Green:'Blue'};t.pc=Object.fromEntries(Object.entries(t.pc).map(([k,v])=>[k,M[v]||v]))}}
+  if(t&&t.lanes>1)t={...t,pc:lnPc(t,t.lanes,t.lanePods)};return t};
 let S;
 try{S=JSON.parse(localStorage.getItem('podcoach')||'null')}catch(e){S=null}
 if(!S)S=window.claude?.hot?.data?.sessions?window.claude.hot.data:JSON.parse(JSON.stringify(SAMPLE));
@@ -594,6 +605,9 @@ const BPCOL=['Blue','Green','Yellow'];
 /* colorblind mode: no red+green together, and a second cue (blinking) for don't-tap lights */
 const CONF=[['Red','Green'],['Red','Orange'],['Green','Orange'],['Green','Yellow'],['Orange','Yellow'],['Blue','Magenta'],['Cyan','White'],['Red','Magenta']];
 const confus=(a,b)=>a===b||CONF.some(([x,y])=>(x===a&&y===b)||(x===b&&y===a));
+/* colours that look alike on the real pods (cyan reads as green to many older eyes): never a decoy for each other in Find */
+const LOOK=[['Green','Cyan'],['Blue','Cyan'],['Red','Orange'],['Orange','Yellow'],['White','Cyan']];
+const decoyOk=(c,tc)=>c!==tc&&c!=='White'&&!LOOK.some(([x,y])=>(x===c&&y===tc)||(x===tc&&y===c))&&!(S.cb&&confus(c,tc));
 function cbFix(s){if(!S.cb||!s||s.cbx)return s;const used=new Set([...(s.colors||[]),...(s.dcolors||[]),...(Array.isArray(s.steps)?s.steps.map(x=>Array.isArray(x)?x[1]:x&&x.c):[])].filter(Boolean));
   const M={Green:'Blue',Red:'Orange'};if(used.has('Green')&&used.has('Blue'))M.Blue='Cyan';if(used.has('Red')&&used.has('Orange'))M.Orange='Yellow';if(M.Orange==='Yellow'&&used.has('Yellow'))M.Yellow='White';
   const f=c=>M[c]||c,x={...s};
@@ -601,6 +615,9 @@ function cbFix(s){if(!S.cb||!s||s.cbx)return s;const used=new Set([...(s.colors|
   if(Array.isArray(x.steps))x.steps=x.steps.map(t=>Array.isArray(t)?[t[0],f(t[1])]:t&&{...t,c:t.c&&f(t.c)});
   x.pcolors=['Blue','Orange','White','Yellow'];x.cbx=1;return x}
 const pcol=(s,p)=>s&&s.mode==='beep'?(S&&S.cb?['Blue','Orange','White']:BPCOL)[p]||PCOL[p]:(s.pcolors||PCOL)[p]||PCOL[p];
+/* each player's own colour in multi-player lanes (find, plank): shown while you place the pods and during the countdown, never the colour to hit */
+const lnCols=s=>{const T=(s&&s.colors)||[],out=[];for(const c of S.cb?['Yellow','White','Magenta','Blue','Cyan','Orange']:['Blue','Yellow','White','Magenta','Cyan','Orange','Red']){if(T.includes(c)||out.some(a=>confus(a,c)))continue;out.push(c)}return out};
+const lnPc=(s,n,m)=>{const C=lnCols(s),pc={};for(let i=0;i<n*m;i++)pc[i]=C[Math.floor(i/m)];return pc};
 S.sel=S.sel||{};
 let saveT=0;const saveNow=()=>{clearTimeout(saveT);saveT=0;try{localStorage.setItem('podcoach',JSON.stringify(S))}catch(e){}};
 const save=()=>{clearTimeout(saveT);saveT=setTimeout(saveNow,300)};
@@ -623,6 +640,7 @@ const TITLES={home:'Drills',drill:'Drill',edit:'Edit drill',result:'Result',clie
 const TABOF={home:'home',drill:'home',edit:'home',tests:'tests',test:'tests',pods:'pods',clients:'clients',settings:'settings',prefs:'settings',backup:'settings',help:'settings'};
 function show(v,push=true){
   if(R&&v!=='run')return;
+  if(TP&&v!==TP.view)tpStop();
   cur=v;for(const x of VIEWS)$('v-'+x).hidden=x!==v;
   const tab=TABOF[v]||lastTab;lastTab=tab;$('title').textContent=TITLES[v]||'';$('top').classList.toggle('flat',v==='test');
   for(const b of $('tabbar').children)b.setAttribute('aria-current',b.dataset.go===tab);
@@ -678,14 +696,23 @@ const HEXN=Object.fromEntries(Object.entries(COLORS).map(([k,v])=>[v,k]));
 const ledRGB=n=>(S.led&&S.led[n])||LED[n];
 function colorBytes(col){if(!col)return new Uint8Array([0,0,0]);const n=HEXN[col];const rgb=n?ledRGB(n):[1,3,5].map(k=>parseInt(col.slice(k,k+2),16));
   const f=Math.max(.1,Math.min(1,(S.bright??100)/100));const [r,g,b]=rgb.map(v=>Math.round(v*f));return new Uint8Array([g,b,r,1])}
-function btWrite(dev,bytes){if(!dev.cc)return;const k=bytes.join(',');
+function btWrite(dev,bytes){if(!dev.cc)return;const k=bytes.join(',');dev.want=k;
   if(dev.pend){dev.pend=bytes;return}
   if(!dev.busy&&dev.lastK===k)return;
   dev.pend=bytes;
   dev.q=dev.q.then(async()=>{const b=dev.pend;dev.pend=null;if(!b||!dev.cc)return;const kk=b.join(',');if(kk===dev.lastK)return;dev.busy=true;
-    try{await (dev.cc.writeValueWithoutResponse?dev.cc.writeValueWithoutResponse(b):dev.cc.writeValue(b));dev.lastK=kk}
-    catch(e){dev.lastK=null;blog('colour write failed: '+e.message)}finally{dev.busy=false}})}
-function flashDev(d,col=COLORS.Green,times=1){for(let k=0;k<times;k++){setTimeout(()=>btWrite(d,colorBytes(col)),k*500);setTimeout(()=>btWrite(d,colorBytes(null)),k*500+300)}}
+    /* a lost colour write leaves the old colour on the pod (e.g. last round's green), so try again; a newer colour always wins */
+    try{for(let a=0;;a++){const c=dev.cc;if(!c)break;
+      try{const w=(a%2&&c.writeValue)||c.writeValueWithoutResponse||c.writeValue;await w.call(c,b);dev.lastK=kk;if(a)blog('colour write ok on try '+(a+1));break}
+      catch(e){dev.lastK=null;if(a>=3||dev.pend||!dev.cc){blog('colour write failed: '+e.message);
+        /* still the colour we want after 4 tries: keep trying now and then, until it lands or a newer colour comes */
+        if(!dev.pend&&dev.cc&&(dev.rs=(dev.rs||0)+1)<=8)setTimeout(()=>{if(dev.want===kk&&dev.lastK!==kk&&!dev.pend)btWrite(dev,b)},250);break}
+        await new Promise(r=>setTimeout(r,60+a*90))}}}
+    finally{dev.busy=false;if(dev.lastK===kk)dev.rs=0}})}
+/* lights shown while no game runs (Light them up, Tap to place...) switch off on a timer; a game start cancels those timers */
+const IDLE=new Set();function idleT(fn,ms){const t=setTimeout(()=>{IDLE.delete(t);if(!R)fn()},ms);IDLE.add(t);return t}
+function idleOff(){IDLE.forEach(clearTimeout);IDLE.clear()}
+function flashDev(d,col=COLORS.Green,times=1){for(let k=0;k<times;k++){idleT(()=>btWrite(d,colorBytes(col)),k*500);idleT(()=>btWrite(d,colorBytes(null)),k*500+300)}}
 function btStatus(msg,good){const el=$('bt-status');el.hidden=!msg;el.className=good?'okbox':'warn';el.textContent=msg||''}
 function btCheck(){const el=$('bt-check');el.hidden=false;
   if(window.claude){el.textContent="Bluetooth is blocked inside claude.ai. Use the download button, then open the file in Chrome.";return}
@@ -767,7 +794,7 @@ async function btSetup(device,quiet){
     dev.userDis=false;dev.q=Promise.resolve();dev.lastK=null;dev.pend=null;dev.busy=false;
     dev.cc=await (await gatt.getPrimaryService(U.csvc)).getCharacteristic(U.col);
     const tc=await (await gatt.getPrimaryService(U.tsvc)).getCharacteristic(U.tap);
-    if(!dev.onTap)dev.onTap=e=>{const v=new Uint8Array(e.target.value.buffer);dev.lastK=null;dev.last=toHex(v);const j=S.podOrder.indexOf(device.id),i=R&&R.map?R.map.indexOf(j):j;if(!R)flashSlot(j);
+    if(!dev.onTap)dev.onTap=e=>{const v=new Uint8Array(e.target.value.buffer);dev.lastK=null;dev.last=toHex(v);const j=S.podOrder.indexOf(device.id),i=R&&R.map?R.map.indexOf(j):j;if(!R&&TP&&tpTap(j))return;if(!R)flashSlot(j);
       if(!R&&cur==='pods'){dev.tapN=(dev.tapN||0)+1;const el=$('tn-'+j);if(el)el.textContent=dev.tapN+(dev.tapN===1?' tap':' taps')+' received';blog('tap pod '+(j+1)+' code '+toHex(v));
         btWrite(dev,colorBytes(COLORS.Green));clearTimeout(dev.ttT);dev.ttT=setTimeout(()=>btWrite(dev,colorBytes(null)),250)}
       const msv=(v[1]|(v[2]<<8)|(v[3]<<16)|(v[4]<<24))>>>0;
@@ -898,13 +925,13 @@ let R=null,tickT=null;
 const rnd=n=>Math.floor(Math.random()*n);
 let lastRun=null;
 function start(src,opt={}){
-  src=src||sess(S.sel.session);if(!src)return;if(!opt.testId&&!opt.map&&S.podOrder.length&&src.id&&sess(src.id))opt={...opt,map:placeMap(drillPT(src))};const s=cbFix(normal(src));if(s.mode==='find'&&fpN(s)>1){s.lanes=fpN(s);s.lanePods=Math.floor(s.pods/s.lanes);s.pods=s.lanes*s.lanePods;s.layout=laneLay(s.lanes,s.lanePods)}lastRun={src,opt};
+  src=src||sess(S.sel.session);if(!src)return;idleOff();TP=null;S.podOrder.forEach((_,j)=>{const d=podDev(j);if(d)btWrite(d,colorBytes(null))});if(!opt.testId&&!opt.map&&S.podOrder.length&&src.id&&sess(src.id))opt={...opt,map:placeMap(drillPT(src))};const s=cbFix(normal(src));if(s.mode==='find'&&fpN(s)>1){s.lanes=fpN(s);s.lanePods=Math.floor(s.pods/s.lanes);s.pods=s.lanes*s.lanePods;s.layout=laneLay(s.lanes,s.lanePods)}lastRun={src,opt};
   try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume?.()}catch(e){}
   $('v-run').hidden=false;$('tabbar').hidden=true;$('top').hidden=true;document.querySelector('main').hidden=true;
   try{history.pushState({v:'run'},'')}catch(e){}
   keepAwake(true);
   R=null;renderArena(s.pods,s.layout,(s.lanes|0)>1);
-  if((s.lanes|0)>1){const n=s.lanes,m=s.lanePods||Math.floor(s.pods/n);for(let k=0;k<n;k++){const el=podEls[k*m];if(!el)continue;const lab=document.createElement('span');lab.className='lanelab';lab.textContent='P'+(k+1);lab.style.top=el.style.top;$('grid').appendChild(lab)}}
+  if((s.lanes|0)>1){const n=s.lanes,m=s.lanePods||Math.floor(s.pods/n);for(let k=0;k<n;k++){const el=podEls[k*m];if(!el)continue;const lab=document.createElement('span');lab.className='lanelab';lab.innerHTML=`<i style="background:${COLORS[lnCols(s)[k]]}"></i>P${k+1}`;lab.style.top=el.style.top;$('grid').appendChild(lab)}}
   const np=s.mode==='duel'?2:s.mode==='multi'?Math.min(4,Math.max(2,s.players||2)):0;
   const onHit=!!opt.onHit&&s.mode==='steps';const ready=onHit?0:Math.max(0,s.ready??3);
   R={s,round:1,phase:'ready',end:performance.now()+ready*1000,hits:0,miss:0,err:0,rts:[],rh:Array(s.rounds).fill(0),seq:-1,last:-1,lit:new Map(),tm:{},ptm:{},fx:[],roundHits:0,lastSec:null,
@@ -919,6 +946,8 @@ function start(src,opt={}){
   if(s.mode==='beep'&&bpN(s)>1){const n=bpN(s);R.bpl=Array.from({length:n},()=>({miss2:0,shHit:true,done:null,hits:0,out:false,outAt:null}));
     R.clients=[R.client,...(opt.clients||[opt.client2!==undefined?opt.client2:S.sel.client2,opt.client3!==undefined?opt.client3:S.sel.client3])].slice(0,n).map(x=>x||'');R.bpNames=plNames(s,R.clients)}
   if(s.mode==='beep'){R.bw=new Map();const n=bpN(s);for(let k=0;k<n;k++)bWait(n>1?2*k:0,n>1?COLORS[pcol(s,k)]:COLORS[s.colors[0]])}
+  if(R.lanes)R.lcols=lnCols(s);
+  if(R.lanes&&ready>0){const C=lnCols(s);R.lc=R.lanes.map(l=>COLORS[C[l.k]]);R.lanes.forEach(l=>l.pods.forEach(i=>setPod(i,R.lc[l.k])));$('grid').classList.add('lnrdy')}
   if(s.mode==='steps'){if(s.random>0||!s.steps?.length){const n=s.random||10,st=[];for(let k=0;k<n;k++){let p;do{p=rnd(s.pods)}while(s.pods>1&&p===st[k-1]?.p);st.push({p,c:null})}R.steps=st}else R.steps=s.steps.filter(x=>x.p<s.pods)}
   $('run-name').textContent=s.name;$('run-who').textContent=s.mode==='duel'?R.dpNames.join(' vs '):R.bpl?R.bpNames.join(' · '):R.lanes?R.lnNames.join(' · '):client(R.client)?.name||'No client';
   $('st-hits-l').textContent=s.mode==='memory'?'Patterns':s.mode==='steps'?'Step':s.mode==='duel'?'Lights hit':s.mode==='beep'?'Shuttles':'Hits';
@@ -930,6 +959,8 @@ function start(src,opt={}){
   if(onHit){R.phase='arm';R.end=Infinity;lightStep();banner('Hit to start',spotName(R.steps[0].p));say('Hit the first pod to start')}else say(ready?'Get ready':'Go');
   stats();tickT=setInterval(tick,100);tick();
 }
+/* countdown of a multi-player game: each player's pods glow their colour, so a pod on the wrong side shows up before Go */
+function laneBanner(sec){$('banner').className='banner';$('banner').innerHTML=`<div><b>${sec>0?sec:'Go'}</b><small>Get ready</small><small class="lnhint">Each player's pods glow their colour</small></div>`}
 function light(i,col,t,p){R.lit.set(i,{t,p,col,at:performance.now()});setPod(i,col);
   if(S.cb&&t==='no'&&R.s.mode!=='find'){let on=true;clearInterval(R.bk?.[i]);(R.bk=R.bk||{})[i]=setInterval(()=>{const e=R&&R.lit.get(i);if(!e||e.t!=='no'){clearInterval(R?.bk?.[i]);return}on=!on;setPod(i,on?col:null)},220)}}
 function unlight(i){R.lit.delete(i);clearTimeout(R.tm[i]);if(R.bk&&R.bk[i]){clearInterval(R.bk[i]);delete R.bk[i]}setPod(i,null)}
@@ -946,12 +977,12 @@ function tick(){
   $('st-round').previousElementSibling.textContent=s.mode==='beep'?'Level':'Round';
   $('st-phase').textContent=R.phase==='arm'?'Hit to start':R.phase==='work'?'Go!':R.phase==='rest'?'Rest':'Get ready';
   $('st-phase').style.color=R.phase==='work'?'var(--act)':R.phase==='rest'?'#26e0ff':'#ffd23a';
-  if(R.phase==='ready')banner(sec>0?sec:'Go','Get ready');
+  if(R.phase==='ready'){if(R.lc)laneBanner(sec);else banner(sec>0?sec:'Go','Get ready')}
   else if(R.phase==='rest')banner(fmt(left),`Rest · round ${R.round+1} of ${s.rounds} next`);
   if(R.phase!=='work'&&sec!==R.lastSec&&sec>0&&sec<=3){R.lastSec=sec;beep(660,.08)}
   if(R.phase==='rest'&&sec===10&&R.said!==R.round){R.said=R.round;say('Ten seconds')}
   if(left>0)return;
-  if(R.phase==='ready'||R.phase==='rest'){if(R.phase==='rest')R.round++;R.roundHits=0;R.lastSec=null;banner('');
+  if(R.phase==='ready'||R.phase==='rest'){if(R.phase==='rest')R.round++;R.roundHits=0;R.lastSec=null;banner('');if(R.lc){R.lc=null;$('grid').classList.remove('lnrdy');for(let i=0;i<s.pods;i++)if(!R.lit.has(i))setPod(i,null)}
     if(s.mode==='steps'){R.si=0;R.splits=[];if(R.onHit){R.phase='arm';R.end=Infinity;lightStep();banner('Hit to start',spotName(R.steps[0].p));return}R.phase='work';R.end=Infinity;R.t0=R.prevT=now;beep(1200,.25);say('Go');lightStep();return}
     if(s.mode==='duel'){R.phase='work';R.end=Infinity;R.t0=now;beep(1200,.25);say('Go');R.dp.forEach((d,p)=>{d.prevT=now;duelLight(p)});stats();return}
     if(s.mode==='beep'){R.phase='work';R.end=Infinity;beep(1200,.25);say('Level '+(s.startLevel||1));beepStart();return}
@@ -967,7 +998,7 @@ function laneNext(l){clearTimeout(R.tm['N'+l.k]);if(!working())return;R.tm['N'+l
 function laneOff(l){for(const i of l.pods)if(R.lit.has(i))unlight(i)}
 function laneTarget(){const s=R.s;if(s.colors.length<2)return;const el=$('target');el.hidden=false;el.innerHTML=R.lanes.map(l=>`<span>P${l.k+1}</span><i style="background:${COLORS[l.tc]||'#333'}"></i><b>${l.tc||''}</b>`).join('<span style="margin:0 6px">·</span>')}
 function laneFind(l){const s=R.s,m=l.pods.length,k=litN(s,m),pick=l.pods.slice().sort(()=>Math.random()-.5).slice(0,k);
-  const tc=pickCol(pick[0]),dec=Object.keys(COLORS).filter(c=>c!==tc&&c!=='White'&&!(S.cb&&confus(c,tc))).sort(()=>Math.random()-.5);
+  const tc=pickCol(pick[0]),dec=Object.keys(COLORS).filter(c=>decoyOk(c,tc)).sort(()=>Math.random()-.5);
   l.tc=tc;laneTarget();pick.forEach((i,j)=>j===0?light(i,COLORS[tc],'go',l.k):light(i,COLORS[dec[(j-1)%dec.length]],'no',l.k));
   if(s.timeout>0)R.tm['L'+l.k]=setTimeout(()=>{if(!working())return;const left=l.pods.some(i=>R.lit.get(i)?.t==='go');laneOff(l);if(left){l.miss++;R.miss++;stats()}laneNext(l)},s.timeout)}
 function laneFire(l){if(!working())return;const s=R.s,m=l.pods.length;let j;if(s.mode==='find')return laneFind(l);
@@ -993,7 +1024,7 @@ function fire(){
   if(s.mode==='clearall'){for(let i=0;i<n;i++)light(i,COLORS[pickCol(i)],'go')}
   else if(s.mode==='find'){
     const k=litN(s,n),pick=[...Array(n).keys()].sort(()=>Math.random()-.5).slice(0,k);
-    const tc=pickCol(pick[0]),decoys=Object.keys(COLORS).filter(c=>c!==tc&&c!=='White'&&!(S.cb&&confus(c,tc))).sort(()=>Math.random()-.5);
+    const tc=pickCol(pick[0]),decoys=Object.keys(COLORS).filter(c=>decoyOk(c,tc)).sort(()=>Math.random()-.5);
     if(s.colors.length>1&&tc!==R.tcol){R.tcol=tc;showTarget(tc);say(tc)}
     pick.forEach((i,j)=>j===0?light(i,COLORS[tc],'go'):light(i,COLORS[decoys[(j-1)%decoys.length]],'no'))}
   else{let i;
@@ -1112,7 +1143,7 @@ function stats(){const r=R.rts,s=R.s;
     $('st-players').innerHTML=R.dp.map((d,p)=>`<div><b><span class="dot" style="background:${COLORS[pcol(s,p)]}"></span>${esc(R.dpNames[p])}</b><span>${d.done!=null?'Done · '+(d.done/1000).toFixed(2)+' s':d.si+' of '+n}</span></div>`).join('');return}
   $('st-best').previousElementSibling.textContent='Best ms';$('st-miss').previousElementSibling.textContent='Miss/wrong';
   $('st-hits').textContent=R.hits;$('st-avg').textContent=r.length?ms(avg(r)):'–';$('st-best').textContent=r.length?ms(Math.min(...r)):'–';$('st-miss').textContent=`${R.miss}/${R.err}`;
-  $('st-players').innerHTML=(R.lanes?R.lanes.map(l=>`<div><b>${esc(R.lnNames[l.k])}</b><span>${l.hits} ${s.mode==='find'?'found':'hits'}${l.err?' · '+l.err+' wrong':''}${l.miss?' · '+l.miss+' missed':''}</span></div>`).join(''):'')+R.ph.map((p,k)=>`<div><b><span class="dot" style="background:${COLORS[pcol(s,k)]}"></span>${pcol(s,k)}</b><span>${p.hits} hits · ${p.rts.length?ms(avg(p.rts))+' ms':'–'}</span></div>`).join('')+(s.mode==='memory'?`<div><b>Pattern length</b><span>${R.memLen}</span></div><div><b>${!R.mem?'Next pattern coming':R.mem.show?'Watch the pods…':'Your turn'}</b><span>${R.mem&&!R.mem.show?`${R.mem.pos} of ${R.mem.pat.length} tapped`:''}</span></div>`:'')+(R.bpl?R.bpl.map((p,k)=>`<div><b><span class="dot" style="background:${COLORS[pcol(s,k)]}"></span>${esc(R.bpNames[k])}</b><span>${p.out?'Out · level '+(p.done?p.done.join('.'):'–'):p.miss2?'Missed '+p.miss2+' in a row':p.done?'Level '+p.done.join('.'):'Ready'}</span></div>`).join(''):'')+(s.mode==='beep'&&R.lv?`<div><b>Level ${R.lv}, shuttle ${R.sh+1} of ${SPL[R.lv-1]}</b><span>${kmh(R.lv).toFixed(1)} km/h</span></div>`:'')}
+  $('st-players').innerHTML=(R.lanes?R.lanes.map(l=>`<div><b>${R.lcols?`<span class="dot" style="background:${COLORS[R.lcols[l.k]]}"></span>`:''}${esc(R.lnNames[l.k])}</b><span>${l.hits} ${s.mode==='find'?'found':'hits'}${l.err?' · '+l.err+' wrong':''}${l.miss?' · '+l.miss+' missed':''}</span></div>`).join(''):'')+R.ph.map((p,k)=>`<div><b><span class="dot" style="background:${COLORS[pcol(s,k)]}"></span>${pcol(s,k)}</b><span>${p.hits} hits · ${p.rts.length?ms(avg(p.rts))+' ms':'–'}</span></div>`).join('')+(s.mode==='memory'?`<div><b>Pattern length</b><span>${R.memLen}</span></div><div><b>${!R.mem?'Next pattern coming':R.mem.show?'Watch the pods…':'Your turn'}</b><span>${R.mem&&!R.mem.show?`${R.mem.pos} of ${R.mem.pat.length} tapped`:''}</span></div>`:'')+(R.bpl?R.bpl.map((p,k)=>`<div><b><span class="dot" style="background:${COLORS[pcol(s,k)]}"></span>${esc(R.bpNames[k])}</b><span>${p.out?'Out · level '+(p.done?p.done.join('.'):'–'):p.miss2?'Missed '+p.miss2+' in a row':p.done?'Level '+p.done.join('.'):'Ready'}</span></div>`).join(''):'')+(s.mode==='beep'&&R.lv?`<div><b>Level ${R.lv}, shuttle ${R.sh+1} of ${SPL[R.lv-1]}</b><span>${kmh(R.lv).toFixed(1)} km/h</span></div>`:'')}
 const better=(kind,a,b)=>kind==='time'?a<b:a>b;
 function scoreText(h){return h.kind==='time'?(h.score/1000).toFixed(2)+' s':h.kind==='level'?h.result:h.hits+' hits'}
 function finish(done){
@@ -1269,7 +1300,7 @@ function renderDrill(){
   $('run-client').value=client(S.sel.client)?S.sel.client:'';
   $('t-sound').setAttribute('aria-pressed',!!S.sound);$('t-voice').setAttribute('aria-pressed',!!S.voice);$('t-cb').setAttribute('aria-pressed',!!S.cb);cbNote('dr-cbnote');
   $('go-hit').hidden=s.mode!=='steps';
-  const lv=$('dr-level');lv.hidden=!['memory','beep','find'].includes(s.mode);$('run-client-l').textContent=bpN(s)>1?`Player 1 (${pcol(s,0).toLowerCase()}): who's running?`:fpN(s)>1?`Player 1 (pods 1–${Math.floor(s.pods/fpN(s))}): who's playing?`:'Who\'s training?';
+  const lv=$('dr-level');lv.hidden=!['memory','beep','find'].includes(s.mode);$('run-client-l').textContent=bpN(s)>1?`Player 1 (${pcol(s,0).toLowerCase()}): who's running?`:fpN(s)>1?`Player 1 (${lnCols(cbFix(s))[0].toLowerCase()} pods): who's playing?`:'Who\'s training?';
   if(s.mode==='find'){lv.innerHTML=fpPanel(s,S.podOrder.length);lv.querySelectorAll('[data-bpc]').forEach(x=>{const v=S.sel[['client','client2','client3'][+x.dataset.bpc]];x.value=client(v)?v:''})}
   if(s.mode==='beep'){lv.innerHTML=bpPanel(s,S.podOrder.length);lv.querySelectorAll('[data-bpc]').forEach(x=>{const v=S.sel[['client','client2','client3'][+x.dataset.bpc]];x.value=client(v)?v:''})}
   if(s.mode==='memory'){const cur=memLevel(s);lv.innerHTML=`<b>Level</b><div class="seg lv3">${['easy','medium','hard'].map(k=>`<button type="button" data-lv="${k}" aria-pressed="${cur===k}">${MPRE[k][0]}<small>${MSUB[k]}</small></button>`).join('')}</div><p class="note">${cur?(cur==='expert'?'Expert level (set in Edit settings).':'Changing the level changes this drill for next time too.'):'Custom settings. Pick a level to reset them.'}</p>`}
@@ -1278,8 +1309,8 @@ function renderDrill(){
   renderPodStrip();renderPlace();
 }
 const setBp=(s,k)=>{s.bplayers=k;if(k>1)s.pods=2*k;else if(s.pods>2)s.pods=2;save()};
-$('dr-level').onchange=e=>{const k=e.target.dataset.bpc;if(k==null)return;S.sel[['client','client2','client3'][+k]]=e.target.value;save()};
-$('dr-level').onclick=e=>{const f=e.target.closest('[data-fpl]');if(f){const s=sess(S.sel.session);setFp(s,+f.dataset.fpl);renderDrill();return}const p=e.target.closest('[data-bpl]');if(p){const s=sess(S.sel.session);setBp(s,+p.dataset.bpl);renderDrill();return}const b=e.target.closest('[data-lv]');if(!b)return;const s=sess(S.sel.session);memSet(s,'mpreset',b.dataset.lv);save();renderDrill();toast(`Level: ${MPRE[b.dataset.lv][0]}`)};
+$('dr-level').onchange=e=>{const k=e.target.dataset.bpc;if(k==null)return;S.sel[['client','client2','client3'][+k]]=e.target.value;save();renderPlace()};
+$('dr-level').onclick=e=>{if(e.target.closest('[data-tpgo]'))return tpStart();const f=e.target.closest('[data-fpl]');if(f){const s=sess(S.sel.session);setFp(s,+f.dataset.fpl);renderDrill();return}const p=e.target.closest('[data-bpl]');if(p){const s=sess(S.sel.session);setBp(s,+p.dataset.bpl);renderDrill();return}const b=e.target.closest('[data-lv]');if(!b)return;const s=sess(S.sel.session);memSet(s,'mpreset',b.dataset.lv);save();renderDrill();toast(`Level: ${MPRE[b.dataset.lv][0]}`)};
 $('go-hit').onclick=()=>quickThen(()=>start(null,{onHit:true}));
 $('run-client').onchange=e=>{S.sel.client=e.target.value;save()};
 $('t-sound').onclick=()=>{S.sound=!S.sound;save();renderDrill()};
@@ -1491,21 +1522,23 @@ function podsLay(n){if(n<=6)return arcLay(n);const a=Math.ceil(n/2),b=n-a,row=(k
 const cardArt=s=>drillArt(s,true).replace('viewBox="0 0 160 100"','viewBox="0 -36 160 136"').replace(/<rect width="160" height="100"/g,'<rect y="-36" width="160" height="136"');
 function drillPT(s){s=cbFix(s);const n=Math.max(1,Math.min(12,s.pods|0)),C=(s.colors&&s.colors.length?s.colors:['Blue']),t={id:'d:'+s.id,ground:'gym',layout:podsLay(n),colors:[C[0]],pc:{}};
   if(s.mode==='home')t.layout=[[80,88],...(n>1?arcLay(n-1).map(([x,y])=>[x,y-26]):[])];
-  if(s.mode==='beep'){const P=bpN(s);t.layout=P>1?beepLay(P):[[24,74],[136,74]].slice(0,Math.max(2,n));if(P>1)for(let i=0;i<2*P;i++)t.pc[i]=pcol(s,i>>1)}
-  if(s.mode==='find'&&fpN(s)>1){const P=fpN(s);t.layout=laneLay(P,Math.floor(n/P))}
+  if(s.mode==='beep'){const P=bpN(s);t.layout=P>1?beepLay(P):[[24,74],[136,74]].slice(0,Math.max(2,n));if(P>1){t.bplayers=P;for(let i=0;i<2*P;i++)t.pc[i]=pcol(s,i>>1)}}
+  if(s.mode==='find'&&fpN(s)>1){const P=fpN(s),m=Math.floor(n/P);t.layout=laneLay(P,m);t.pc=lnPc(s,P,m);t.lanes=P;t.lanePods=m}
   if(s.mode==='steps'&&Array.isArray(s.steps)&&!s.random)t.steps=s.steps;
-  for(let i=0;i<n;i++){if(s.mode==='multi')t.pc[i]=pcol(s,i%(s.players||2));else if(s.cmode==='pod'||s.mode==='clearall')t.pc[i]=C[i%C.length]}
+  if(!t.lanes)for(let i=0;i<n;i++){if(s.mode==='multi')t.pc[i]=pcol(s,i%(s.players||2));else if(s.cmode==='pod'||s.mode==='clearall')t.pc[i]=C[i%C.length]}
   return t}
 const placeT=()=>cur==='test'?test(S.sel.test):cur==='drill'&&sess(S.sel.session)?drillPT(sess(S.sel.session)):null;
 const placeEl=()=>$(cur==='test'?'ts-place':'dr-place');
 function fpPanel(s,podsHave){const n=fpN(s),opts=$('run-client').innerHTML,per=Math.floor(s.pods/n);
   return `<b>Players</b><div class="seg lv3">${[1,2,3].map(k=>{const pp=k===1?(n===1?s.pods:Math.max(2,s.pods)):Math.max(k===2?3:2,Math.floor(Math.max(6,s.pods)/k));return `<button type="button" data-fpl="${k}" aria-pressed="${n===k}">${k} player${k>1?'s':''}<small>${k>1?pp+' pods each':s.pods+' pods'}</small></button>`}).join('')}</div>
   <p class="note">${n>1?`Each player gets their own ${per} pods and hunts for their own ${cbFix(s).colors[0].toLowerCase()} at the same time. Most found wins.${podsHave&&podsHave<s.pods?` <b>You have ${podsHave} pods connected; this needs ${s.pods}.</b>`:''}`:'Play against each other: each player gets their own pods (6 pods = 2 players with 3 each).'}</p>
-  ${[0,1,2].filter(k=>k<n&&n>1).map(k=>`<label class="lab">Player ${k+1} (pods ${k*per+1}–${k*per+per}): who's playing?<select data-bpc="${k}">${opts}</select></label>`).join('')}`}
+  ${n>1&&podsHave?`<div class="tpgo"><button type="button" class="btn small" data-tpgo="1">Choose each player's pods</button><small>Tap ${esc(plName(0))}'s real pods, then ${esc(plName(1))}'s${n>2?`, then ${esc(plName(2))}'s`:''}, so the app knows whose pods are whose.</small></div>`:''}
+  ${[0,1,2].filter(k=>k<n&&n>1).map(k=>`<label class="lab">Player ${k+1} (${lnCols(cbFix(s))[k].toLowerCase()} pods): who's playing?<select data-bpc="${k}">${opts}</select></label>`).join('')}`}
 const setFp=(s,k)=>{s.fplayers=k;if(k>1&&s.pods<6)s.pods=6;fpFix(s);save()};
 function bpPanel(s,podsHave){const n=bpN(s),opts=$('run-client').innerHTML;
   return `<b>Players</b><div class="seg lv3">${[1,2,3].map(k=>`<button type="button" data-bpl="${k}" aria-pressed="${n===k}">${k} player${k>1?'s':''}<small>${k*2} pods</small></button>`).join('')}</div>
   <p class="note">${n>1?`Everyone runs to the same beeps, each in their own lane with their own colour.${podsHave&&podsHave<n*2?` <b>You have ${podsHave} pods connected; ${n} players need ${n*2}.</b>`:''}`:'Up to 3 players with 6 pods: each player gets 2 pods.'}</p>
+  ${n>1&&podsHave?`<div class="tpgo"><button type="button" class="btn small" data-tpgo="1">Choose each player's pods</button><small>Tap each player's start pod, then their far pod, so the app knows whose pods are whose.</small></div>`:''}
   ${[0,1,2].filter(k=>k<n&&n>1).map(k=>`<label class="lab">Player ${k+1} (${pcol(s,k).toLowerCase()}): who's running?<select data-bpc="${k}">${opts}</select></label>`).join('')}`}
 function drillArt(s,noTap){s=cbFix(s);const n=Math.max(1,Math.min(12,s.pods|0)),m=s.mode,C=(s.colors&&s.colors.length?s.colors:['Blue']),all=[...Array(n).keys()];
   const t={id:'d'+s.id,ground:'gym',layout:drillPT(s).layout,colors:[C[0]],dim:[],mark:{},pc:{}};
@@ -1515,9 +1548,9 @@ function drillArt(s,noTap){s=cbFix(s);const n=Math.max(1,Math.min(12,s.pods|0)),
   else if(m==='home'){t.layout=[[80,88],...(n>1?arcLay(n-1).map(([x,y])=>[x,y-26]):[])];t.steps=n>2?[{p:0,c:C[0]},{p:1,c:C[0]},{p:0,c:C[0]},{p:n-1,c:C[0]}]:n>1?[{p:0,c:C[0]},{p:1,c:C[0]}]:[];t.mark[0]='HOME'}
   else if(m==='clearall'){all.forEach(i=>t.pc[i]=C[i%C.length]);t.mark[0]='HIT ALL'}
   else if(m==='gonogo'){const a=Math.min(1,n-1),b=n>2?n-1:-1,dc=(s.dcolors||['Red'])[0];only([a,b].filter(i=>i>=0));t.pc[a]=C[0];t.mark[a]='HIT';if(b>=0){t.pc[b]=dc;t.mark[b]='AVOID'}}
-  else if(m==='find'&&fpN(s)>1){const P=fpN(s),q=Math.floor(n/P),k=litN(s,q);t.layout=laneLay(P,q);const dec=Object.keys(COLORS).filter(c=>c!==C[0]&&c!=='White'&&!(S.cb&&confus(c,C[0])));const on=[];
+  else if(m==='find'&&fpN(s)>1){const P=fpN(s),q=Math.floor(n/P),k=litN(s,q);t.layout=laneLay(P,q);const dec=Object.keys(COLORS).filter(c=>decoyOk(c,C[0]));const on=[];
     for(let p=0;p<P;p++)for(let j=0;j<k;j++){const i=p*q+j;on.push(i);t.pc[i]=j===(p+1)%k?C[0]:dec[(p*k+j)%dec.length]}only(on)}
-  else if(m==='find'){const k=litN(s,n),on=all.slice(0,k).map(i=>Math.round(i*(n-1)/Math.max(1,k-1)));const dec=Object.keys(COLORS).filter(c=>c!==C[0]&&c!=='White');
+  else if(m==='find'){const k=litN(s,n),on=all.slice(0,k).map(i=>Math.round(i*(n-1)/Math.max(1,k-1)));const dec=Object.keys(COLORS).filter(c=>decoyOk(c,C[0]));
     only(on);on.forEach((i,j)=>{t.pc[i]=j===1||k<2?C[0]:dec[j%dec.length]});t.mark[on[k<2?0:1]]='FIND '+C[0].toUpperCase()}
   else if(m==='memory'){const len=Math.min(n,Math.max(2,s.memStart||3)),seq=[];for(let k=0;seq.length<len;k++){const i=(k*2+1)%n;if(!seq.includes(i))seq.push(i);else seq.push(all.find(j=>!seq.includes(j)))}
     only(seq);t.steps=seq.map(i=>({p:i,c:s.cmode==='pod'?C[i%C.length]:C[0]}));seq.forEach((i,k)=>t.mark[i]=String(k+1))}
@@ -1533,7 +1566,7 @@ function howTo(s){const n=s.pods,w=`${s.rounds} round${s.rounds>1?'s':''} of ${s
    home:['Put pod 1 in the middle: that is home.',`Place the other ${n-1} pods around it.`,'The lights go home, random pod, home, random pod… Hit each one and come back.',`Score: total hits over ${w}.`],
    clearall:[`Place ${n} pods around the client.`,'All pods light up at once.','Turn them all off as fast as possible; each full clear is one point.',`Score: clears and average time per clear over ${w}.`],
    gonogo:[`Place ${n} pods around the client.`,`Hit only ${C}. Leave ${D} alone: it goes off by itself.`,'Hitting the wrong colour counts as an error.',`Score: hits, misses and errors over ${w}.`],
-   find:fpN(s)>1?(()=>{const P=fpN(s),q=Math.floor(n/P);return [`Each player gets their own ${q} pods in front of them (${Array.from({length:P},(_,p)=>`player ${p+1} = pods ${p*q+1}–${p*q+q}`).join(', ')}).`,`Your pods light up, each in a different colour. Find YOUR ${C} one and hit it.`,'Then your pods light up again with a new mix. Both players play at the same time.',`Wrong colour: that pod goes off and counts as a wrong tap. Most found wins (found minus wrong taps), over ${w}.`]})():[`Place ${n} pods around the client.`,litN(s,n)>=n?`All ${n} pods light up at once, each in a different colour.`:`${litN(s,n)} pods light up at once, each in a different colour.`,`Find and hit the ${C} one; the others are decoys.`,`Score: hits and reaction time over ${w}.`],
+   find:fpN(s)>1?(()=>{const P=fpN(s),q=Math.floor(n/P);const L=lnCols(cbFix(s)).map(c=>c.toLowerCase());return [`Each player gets their own ${q} pods in front of them. Before you start, press "Choose each player's pods" and tap them: player 1's pods light up ${L[0]}, player 2's ${L[1]}${P>2?`, player 3's ${L[2]}`:''}.`,`In the countdown each player's pods glow their colour again, so you can check every pod is on the right side.`,`Then your pods light up, each in a different colour. Find YOUR ${C} one and hit it.`,`Then your pods light up again with a new mix. ${P>2?'All':'Both'} players play at the same time.`,`Wrong colour: that pod goes off and counts as a wrong tap. Most found wins (found minus wrong taps), over ${w}.`]})():[`Place ${n} pods around the client.`,litN(s,n)>=n?`All ${n} pods light up at once, each in a different colour.`:`${litN(s,n)} pods light up at once, each in a different colour.`,`Find and hit the ${C} one; the others are decoys.`,`Score: hits and reaction time over ${w}.`],
    memory:[`Place ${n} pods in a row or circle where the client can see them all.`,`Watch: the pods flash a pattern of ${s.memStart||3}${s.cmode==='pod'?', each pod in its own colour':''}.`,`Wait for "YOUR TURN" and 3 rising beeps${s.memAssist?', and all pods glow softly':''}. Then tap the same pods in the same order; each right tap flashes green.`,s.memAssist?'Stuck? After 5 s the next pod blinks as a hint. Wrong: it shows the right pod, then the same pattern again.':'Right: all green and the next pattern is one longer. Wrong: all red, then a new pattern.',`Score: patterns completed and the longest pattern, over ${w}.`],
    multi:[`Place ${n} pods between ${s.players||2} players.`,'Each player has their own colour; their pods light at the same time.','Race to hit your colour; the next one lights straight away.',`Score: hits per player over ${w}.`],
    steps:[`Place ${n} pods as shown on the map.`,s.random>0?`${s.random} pods light in a random order, one after another.`:`Pods light in the order shown (${(s.steps||[]).length} steps).`,'Hit each one as fast as you can; the clock stops on the last hit.','Score: total time, with a time for every step.'],
@@ -1563,9 +1596,9 @@ function renderTest(){const t=test(S.sel.test);if(!t)return show('tests');const 
   $('ts-client').innerHTML='<option value="">No client (don\'t save)</option>'+S.clients.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
   $('ts-client').value=client(S.sel.client)?S.sel.client:'';
   const pr=t.pair&&TESTS.find(x=>x.id===t.pair),bn=t.mode==='beep'?(t.bplayers||1):MULTI[t.id]?(t.lanes||1):0,per=t.mode==='beep'?2:(t.lanePods||t.pods);$('ts-players').hidden=!pr&&!bn;
-  if(bn)$('ts-players').innerHTML=`<b>Players</b><div class="seg lv3">${[1,2,3].map(k=>`<button type="button" data-bpt="${k}" aria-pressed="${bn===k}">${k} player${k>1?'s':''}<small>${k*per} pods</small></button>`).join('')}</div><p class="note">${bn>1?(t.mode==='beep'?'Each player gets their own 2 pods in a lane. Same beeps for everyone; the last one running wins.':`Each player gets their own ${per} pods and plays their own game at the same time. Most hits wins.`):`Up to 3 players: each player gets their own ${per} pods.`}${bn>1&&S.podOrder.length&&S.podOrder.length<bn*per?` <b>You have ${S.podOrder.length} pods connected; ${bn} players need ${bn*per}.</b>`:''}</p>`;
+  if(bn)$('ts-players').innerHTML=`<b>Players</b><div class="seg lv3">${[1,2,3].map(k=>`<button type="button" data-bpt="${k}" aria-pressed="${bn===k}">${k} player${k>1?'s':''}<small>${k*per} pods</small></button>`).join('')}</div><p class="note">${bn>1?(t.mode==='beep'?'Each player gets their own 2 pods in a lane. Same beeps for everyone; the last one running wins.':`Each player gets their own ${per} pods and plays their own game at the same time. Most hits wins.`):`Up to 3 players: each player gets their own ${per} pods.`}${bn>1&&S.podOrder.length&&S.podOrder.length<bn*per?` <b>You have ${S.podOrder.length} pods connected; ${bn} players need ${bn*per}.</b>`:''}</p>${bn>1&&podCount()?`<div class="tpgo"><button type="button" class="btn small" data-tpgo="1">Choose each player's pods</button><small>${t.mode==='beep'?'Tap each player\'s start pod, then their far pod':'Tap player 1\'s real pods, then player 2\'s'+(bn>2?', then player 3\'s':'')}, so the app knows whose pods are whose.</small></div>`:''}`;
   if(pr){const two=t.mode==='duel',solo=two?pr:t;$('ts-players').innerHTML=`<b>Players</b><div class="seg seg2"><button type="button" data-pl="${solo.id}" aria-pressed="${!two}">1 player</button><button type="button" data-pl="${two?t.id:pr.id}" aria-pressed="${two}">2 players</button></div><p class="note">${two?'6 pods: 3 each. Same 20 lights for both, fastest wins.':'4 pods in a square. Pick 2 players to race someone.'}</p>`}
-  const plLab=k=>t.mode==='beep'||t.mode==='duel'?`Player ${k+1} (${pcol(t,k).toLowerCase()}): who's testing?`:`Player ${k+1} (pods ${k*per+1}–${k*per+per}): who's testing?`;
+  const plLab=k=>t.mode==='beep'||t.mode==='duel'?`Player ${k+1} (${pcol(t,k).toLowerCase()}): who's testing?`:t.lanes>1&&t.pc&&t.pc[k*per]?`Player ${k+1} (${t.pc[k*per].toLowerCase()} pods): who's testing?`:`Player ${k+1} (pods ${k*per+1}–${k*per+per}): who's testing?`;
   const duel=t.mode==='duel',many=duel||bn>1;$('ts-client-l').textContent=many?plLab(0):'Station 1: who\'s testing?';$('ts-client2w').querySelector('span').textContent=plLab(1);$('ts-client3w').querySelector('span').textContent=plLab(2);$('ts-client2w').hidden=!many;$('ts-copy').hidden=many;
   $('ts-client3w').hidden=bn<3;$('ts-duel-warn').hidden=true;
   if(many){$('ts-client2').innerHTML=$('ts-client').innerHTML;$('ts-client2').value=client(S.sel.client2)?S.sel.client2:'';if(duel)duelWarn(t)}
@@ -1593,21 +1626,56 @@ function renderTopt(t){const el=$('ts-opt');if(!TOPT[t.id]){el.hidden=true;retur
    :`<div class="stack"><b>Hit this colour</b>${sw('hit')}</div><div class="stack"><b>Don't hit this colour</b>${sw('avoid')}</div>`}
   <div class="stack"><b>Length</b>${sg('work',[[20,'20 s'],[30,'30 s'],[45,'45 s'],[60,'60 s']])}</div>`}
 $('ts-opt').onclick=e=>{const b=e.target.closest('[data-o]');if(!b||b.disabled)return;const id=S.sel.test,base=TESTS.find(x=>x.id===id);S.topt=S.topt||{};
-  if(b.dataset.o==='reset'){delete S.topt[id];delete S.place?.[id];save();renderTest();return toast('Back to the standard test')}
+  if(b.dataset.o==='reset'){delete S.topt[id];placeDel(id);save();renderTest();return toast('Back to the standard test')}
   const o={...topDef(base),...(S.topt[id]||{})},k=b.dataset.o;let v=b.dataset.v;if(k==='pods'||k==='work')v=+v;
-  if(k==='pods'){v=Math.max(2,Math.min(8,v));if(S.place)delete S.place[id]}
+  if(k==='pods'){v=Math.max(2,Math.min(8,v));placeDel(id)}
   if(k==='hit'&&v===o.avoid)o.avoid=o.hit;if(k==='avoid'&&v===o.hit)o.hit=o.avoid;if(k==='lvl')o.speed='std';o[k]=v;if(o.hit===o.avoid)o.avoid=o.hit==='Red'?'Blue':'Red';
   const d=topDef(base);if(Object.keys(d).every(q=>d[q]===o[q]))delete S.topt[id];else S.topt[id]=o;save();renderTest()};
 /* pod placement on the test map */
 let selReal=null;
-function placeMap(t){S.place=S.place||{};let m=S.place[t.id];const n=t.layout.length;
+/* where each spot's pod is saved: per drill or test, and per number of players (2 players use their pods differently from 3) */
+const pkey=t=>t.id+(t.lanes>1?':p'+t.lanes:t.bplayers>1?':p'+t.bplayers:'');
+const placeDel=id=>{for(const k in S.place||{})if(k===id||k.startsWith(id+':p'))delete S.place[k]};
+const tsig=t=>pkey(t)+'|'+t.layout.length;
+function placeMap(t){S.place=S.place||{};const key=pkey(t);let m=S.place[key];const n=t.layout.length;
+  if(!Array.isArray(m)&&key!==t.id&&Array.isArray(S.place[t.id])&&S.place[t.id].length===n)m=S.place[t.id].slice();
   if(!Array.isArray(m)||m.length!==n)m=Array.from({length:n},(_,i)=>i<S.podOrder.length?i:-1);
-  m=m.map(j=>j<S.podOrder.length?j:-1);S.place[t.id]=m;return m}
+  m=m.map(j=>j<S.podOrder.length?j:-1);S.place[pkey(t)]=m;return m}
 const spotCol=(t,i)=>{if(t.pc&&t.pc[i])return t.pc[i];const st=(t.steps||[]).map(a=>Array.isArray(a)?a:[a.p,a.c]).find(a=>a[0]===i);return st?st[1]:(t.colors||['Cyan'])[0]};
-function renderPlace(){const t=placeT(),el=placeEl();if(!t||!el)return;if(cur==='test'&&t.mode==='duel')duelWarn(t);const what=cur==='test'?'test':'drill';const m=S.podOrder.length,map=placeMap(t);
-  el.innerHTML=`<div class="row" style="justify-content:space-between"><h3>Place your pods</h3>${m?'<button class="btn small" id="pl-light">Light them up</button>':''}</div>
-  <p class="muted">${m?'Drag each of your pods onto its spot, or tap a pod and then a spot. <b>Light them up</b> lights each real pod in its spot\'s colour so you can carry it to the right place.':'Add your real pods in the Pods tab, then come back to place them. The map shows where each spot is.'}</p>
-  <div class="pmap" id="pmap">${art(t)}${t.layout.map(([x,y],i)=>`<button class="slot" data-slot="${i}" style="left:${x/1.6}%;top:${y}%" aria-label="Spot ${i+1}">${map[i]>=0?`<span class="chipp" data-real="${map[i]}" style="--c:${COLORS[spotCol(t,i)]};--d:${podDev(map[i])?'#2ee66b':'#666'}"><i></i>Pod ${map[i]+1}</span>`:`<span class="empty">${m?'Drop a pod':'Spot '+(i+1)}</span>`}</button>`).join('')}</div>
+/* players who each get their own pods (multi-player find / plank lanes, multi-player beep) */
+const plCount=t=>t.lanes>1?t.lanes:t.bplayers>1?t.bplayers:0;
+const plOf=(t,i)=>t.lanes>1?Math.floor(i/t.lanePods):i>>1;
+const plFirst=(t,k)=>t.lanes>1?k*t.lanePods:2*k;
+const plName=k=>client(S.sel[['client','client2','client3'][k]])?.name||'Player '+(k+1);
+const plKey=t=>{const n=plCount(t);return n?`<div class="plkey">${Array.from({length:n},(_,k)=>`<span><i style="background:${COLORS[spotCol(t,plFirst(t,k))]}"></i>${esc(plName(k))}</span>`).join('')}</div>`:''};
+/* Tap to place: the connected pods glow white; tap them in spot order (player 1's pods first) and each takes the next spot */
+let TP=null;
+function tpPrompt(t,i){if(t.lanes>1){const m=t.lanePods,k=Math.floor(i/m),left=m-i%m;return left===m?`${plName(k)}: tap your ${m} pod${m>1?'s':''}`:`${plName(k)}: ${left} more pod${left>1?'s':''}`}
+  if(t.bplayers>1)return `${plName(i>>1)}: tap your ${i%2?'far':'start'} pod`;
+  return `Tap the pod for spot ${i+1}`}
+function tpStart(){const t=placeT();if(!t||R)return;const live=S.podOrder.map((_,j)=>j).filter(j=>podDev(j));if(!live.length)return toast('Connect your pods first.');
+  try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume?.()}catch(e){}
+  idleOff();TP={id:tsig(t),view:cur,n:Math.min(t.layout.length,live.length),order:[]};
+  live.forEach(j=>{const d=podDev(j);d.lastK=null;btWrite(d,colorBytes(COLORS.White))});
+  renderPlace();placeEl().scrollIntoView({block:'start',behavior:'smooth'})}
+function tpTap(j){const t=placeT();if(!TP)return false;if(!t||tsig(t)!==TP.id||cur!==TP.view||R){tpStop();return false}
+  const d=podDev(j);if(!d)return true;const at=TP.order.indexOf(j);
+  if(at>=0){btWrite(d,colorBytes(COLORS[spotCol(t,at)]));toast(`That pod is already placed (${t.lanes>1||t.bplayers>1?plName(plOf(t,at)):'spot '+(at+1)}). Tap a white one.`);return true}
+  const i=TP.order.length;TP.order.push(j);btWrite(d,colorBytes(COLORS[spotCol(t,i)]));beep(990,.06);
+  if(TP.order.length>=TP.n){const map=Array.from({length:t.layout.length},(_,k)=>k<TP.order.length?TP.order[k]:-1),done=TP.order.slice();S.place[pkey(t)]=map;save();TP=null;
+    S.podOrder.forEach((_,q)=>{const x=podDev(q);if(x&&!done.includes(q))btWrite(x,colorBytes(null))});
+    idleT(()=>done.forEach(q=>{const x=podDev(q);if(x)btWrite(x,colorBytes(null))}),4000);
+    toast(plCount(t)?'All set: each player\'s pods are saved. They glow their colour in the countdown.':'All set: every pod is on its spot.')}
+  renderPlace();renderPodStrip();return true}
+function tpStop(){if(!TP)return;TP=null;S.podOrder.forEach((_,j)=>{const d=podDev(j);if(d)btWrite(d,colorBytes(null))});renderPlace()}
+function renderPlace(){const t=placeT(),el=placeEl();if(!t||!el)return;if(TP&&(TP.id!==tsig(t)||TP.view!==cur)){TP=null;S.podOrder.forEach((_,j)=>{const d=podDev(j);if(d)btWrite(d,colorBytes(null))})}if(cur==='test'&&t.mode==='duel')duelWarn(t);const what=cur==='test'?'test':'drill';const m=S.podOrder.length,P=plCount(t),N=t.layout.length;
+  const map=TP?Array.from({length:N},(_,k)=>k<TP.order.length?TP.order[k]:-1):placeMap(t);
+  const order=!P?'':t.bplayers>1?`tap each player's start pod and then their far pod, ${esc(plName(0))} first`:`tap ${esc(plName(0))}'s pods, then ${esc(plName(1))}'s${P>2?`, then ${esc(plName(2))}'s`:''}`;
+  const help=!m?'Add your real pods in the Pods tab, then come back to place them. The map shows where each spot is.':P?`Each player needs their own pods. Press <b>Choose each player's pods</b>, then ${order}. Each pod lights up in its player's colour.`:'Press <b>Tap to place</b> and tap your real pods in the order of the spots (1, 2, 3…). Or drag each pod onto its spot. <b>Light them up</b> lights each pod in its spot\'s colour.';
+  el.innerHTML=`<h3>Place your pods</h3>
+  ${TP?`<div class="tpbox" role="status"><b>${esc(tpPrompt(t,TP.order.length))}</b><small>${TP.order.length} of ${TP.n} placed · tap the white pods</small><button class="btn small" id="pl-tpx">Cancel</button></div>`:`<p class="muted">${help}</p>${m?`<div class="row" style="gap:8px"><button class="btn small" id="pl-tap">${P?'Choose each player\'s pods':'Tap to place'}</button><button class="btn small" id="pl-light">Light them up</button></div>`:''}`}
+  ${plKey(t)}
+  <div class="pmap${TP?' tping':''}" id="pmap">${art(t)}${t.layout.map(([x,y],i)=>`<button class="slot" data-slot="${i}" style="left:${x/1.6}%;top:${y}%" aria-label="Spot ${i+1}">${map[i]>=0?`<span class="chipp" data-real="${map[i]}" style="--c:${COLORS[spotCol(t,i)]};--d:${podDev(map[i])?'#2ee66b':'#666'}"><i></i>Pod ${map[i]+1}</span>`:TP?(i===TP.order.length?'<span class="empty next">Tap a pod</span>':''):`<span class="empty">${m?'Drop a pod':'Spot '+(i+1)}</span>`}</button>`).join('')}</div>
   ${m?`<div><b>Your pods</b> <span class="muted">· green dot = connected</span></div><div class="tray">${S.podOrder.map((_,j)=>`<span class="chipp${map.includes(j)?' used':''}${selReal===j?' sel':''}" data-real="${j}" style="--d:${podDev(j)?'#2ee66b':'#666'}"><i></i>Pod ${j+1}</span>`).join('')}</div><p class="note">The numbers under the pods on the map are the spots in the ${what}. Tap a spot to flash the pod you placed there.</p>`:''}`;requestAnimationFrame(fitChips)}
 
 function fitChips(){const pe=placeEl(),pm=pe&&pe.querySelector('.pmap');if(!pm||!pm.offsetWidth)return;const cs=[...pm.querySelectorAll('.slot .chipp')];
@@ -1616,11 +1684,11 @@ function fitChips(){const pe=placeEl(),pm=pe&&pe.querySelector('.pmap');if(!pm||
   const n=pm.parentElement.querySelector('.note');if(n&&!n.dataset.tight){n.dataset.tight=1;n.insertAdjacentHTML('afterbegin','<b>P3</b> on the map = your Pod 3. ')}}
 function assign(j,i){const t=placeT(),map=placeMap(t);const from=map.indexOf(j);
   if(i==null){if(from>=0)map[from]=-1}else{const prev=map[i];map[i]=j;if(from>=0&&from!==i)map[from]=prev}
-  S.place[t.id]=map;save();selReal=null;renderPlace();renderPodStrip();
+  S.place[pkey(t)]=map;save();selReal=null;renderPlace();renderPodStrip();
   if(i!=null){const d=podDev(j);if(d)flashDev(d,COLORS[spotCol(t,i)],2)}}
 function flashSlot(j){const t=(cur==='test'||cur==='drill')&&placeT();if(!t)return;const i=placeMap(t).indexOf(j);const el=document.querySelector(`.slot[data-slot="${i}"]`);if(el){el.classList.add('hl');setTimeout(()=>el.classList.remove('hl'),500)}}
 let drag=null;
-['ts-place','dr-place'].forEach(id=>$(id).addEventListener('pointerdown',e=>{const c=e.target.closest('.chipp');if(!c)return;e.preventDefault();
+['ts-place','dr-place'].forEach(id=>$(id).addEventListener('pointerdown',e=>{const c=e.target.closest('.chipp');if(!c||TP)return;e.preventDefault();
   drag={j:+c.dataset.real,x:e.clientX,y:e.clientY,moved:false,src:c,fromSlot:!!c.closest('.slot')};c.setPointerCapture?.(e.pointerId)}));
 ['ts-place','dr-place'].forEach(id=>$(id).addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   if(!drag.moved&&Math.hypot(dx,dy)>6){drag.moved=true;drag.g=drag.src.cloneNode(true);drag.g.classList.add('dragghost');document.body.appendChild(drag.g)}
@@ -1632,23 +1700,26 @@ const endDrag=e=>{if(!drag)return;const d=drag;drag=null;d.g?.remove();
   if(s)assign(d.j,+s.dataset.slot);else if(d.fromSlot)assign(d.j,null);else renderPlace()};
 ['ts-place','dr-place'].forEach(id=>{$(id).addEventListener('pointerup',endDrag);$(id).addEventListener('pointercancel',()=>{drag?.g?.remove();drag=null})});
 ['ts-place','dr-place'].forEach(id=>$(id).addEventListener('click',e=>{const s=e.target.closest('.slot');
-  if(e.target.id==='pl-light'){const t=placeT(),map=placeMap(t);let n=0;map.forEach((j,i)=>{const d=podDev(j);if(d){n++;btWrite(d,colorBytes(COLORS[spotCol(t,i)]));setTimeout(()=>btWrite(d,colorBytes(null)),8000)}});toast(n?'Each pod shows its spot colour for 8 seconds. Match it to the map.':'Connect your pods first.');return}
+  if(e.target.id==='pl-tap')return tpStart();
+  if(e.target.id==='pl-tpx'){tpStop();return toast('Cancelled. Nothing changed.')}
+  if(TP)return;
+  if(e.target.id==='pl-light'){const t=placeT(),map=placeMap(t);let n=0;idleOff();map.forEach((j,i)=>{const d=podDev(j);if(d){n++;btWrite(d,colorBytes(COLORS[spotCol(t,i)]));idleT(()=>btWrite(d,colorBytes(null)),8000)}});toast(n?'Each pod shows its spot colour for 8 seconds. Match it to the map.':'Connect your pods first.');return}
   if(s&&selReal!=null&&!e.target.closest('.chipp')){assign(selReal,+s.dataset.slot);return}
   if(s&&selReal!=null){assign(selReal,+s.dataset.slot)}}));
-$('ts-client').onchange=e=>{S.sel.client=e.target.value;save()};
-$('ts-players').onclick=e=>{const p=e.target.closest('[data-bpt]');if(p){S.tbp={...(S.tbp||{}),[S.sel.test]:+p.dataset.bpt};save();renderTest();return}const b=e.target.closest('[data-pl]');if(!b||b.getAttribute('aria-pressed')==='true')return;const id=b.dataset.pl,base=TESTS.find(x=>x.id===id);
+$('ts-client').onchange=e=>{S.sel.client=e.target.value;save();renderPlace()};
+$('ts-players').onclick=e=>{if(e.target.closest('[data-tpgo]'))return tpStart();const p=e.target.closest('[data-bpt]');if(p){S.tbp={...(S.tbp||{}),[S.sel.test]:+p.dataset.bpt};save();renderTest();return}const b=e.target.closest('[data-pl]');if(!b||b.getAttribute('aria-pressed')==='true')return;const id=b.dataset.pl,base=TESTS.find(x=>x.id===id);
   S.sel.test=id;S.pairSel=S.pairSel||{};const root=base.hide?base.pair:id;S.pairSel[root]=id;save();renderTest();scrollTo(0,0)};
-$('ts-client2').onchange=e=>{S.sel.client2=e.target.value;save()};$('ts-client3').onchange=e=>{S.sel.client3=e.target.value;save()};
+$('ts-client2').onchange=e=>{S.sel.client2=e.target.value;save();renderPlace()};$('ts-client3').onchange=e=>{S.sel.client3=e.target.value;save();renderPlace()};
 const runTest=onHit=>{const t=test(S.sel.test);start({...t,name:t.name+(t.vkey?` (${t.vkey})`:'')},{onHit,client2:S.sel.client2||'',client3:S.sel.client3||'',testId:t.id,variant:t.vkey||'',map:S.podOrder.length?placeMap(t):null})};
 $('ts-now').onclick=()=>quickThen(()=>runTest(false));$('ts-hit').onclick=()=>quickThen(()=>runTest(true));
 function lightFor(d,col,ms=2000){btWrite(d,colorBytes(col));clearTimeout(d.lfT);d.lfT=setTimeout(()=>{if(!R)btWrite(d,colorBytes(null))},ms)}
 function pingSpot(el){el.classList.add('ping');setTimeout(()=>el.classList.remove('ping'),900)}
-$('ts-art').addEventListener('click',e=>{const el=e.target.closest('[data-spot]');if(!el||R)return;const i=+el.dataset.spot,t=test(S.sel.test);pingSpot(el);
+$('ts-art').addEventListener('click',e=>{const el=e.target.closest('[data-spot]');if(!el||R||TP)return;const i=+el.dataset.spot,t=test(S.sel.test);pingSpot(el);
   if(!S.podOrder.length)return toast('Add your pods in the Pods tab first.');
   const j=placeMap(t)[i];if(j==null||j<0)return toast(`No pod is placed on spot ${i+1} yet. Drag one onto it in "Place your pods".`);
   const d=podDev(j);if(!d)return toast(`Spot ${i+1} is your Pod ${j+1}, but it isn't connected.`);
   lightFor(d,COLORS[spotCol(t,i)]);flashSlot(j);toast(`Spot ${i+1}: your Pod ${j+1} is lit`)});
-$('dr-hero').addEventListener('click',e=>{const el=e.target.closest('[data-spot]');if(!el||R)return;const i=+el.dataset.spot,s=sess(S.sel.session);pingSpot(el);const pt=drillPT(s),pm=placeMap(pt);
+$('dr-hero').addEventListener('click',e=>{const el=e.target.closest('[data-spot]');if(!el||R||TP)return;const i=+el.dataset.spot,s=sess(S.sel.session);pingSpot(el);const pt=drillPT(s),pm=placeMap(pt);
   if(!S.podOrder.length)return toast('Add your pods in the Pods tab first.');
   const j=pm[i];if(j==null||j<0)return toast(`No pod is placed on spot ${i+1} yet. Drag one onto it in "Place your pods".`);
   const d=podDev(j);if(!d)return toast(`Spot ${i+1} is your Pod ${j+1}, but it isn't connected.`);
