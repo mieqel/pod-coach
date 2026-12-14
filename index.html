@@ -923,6 +923,13 @@ document.addEventListener('visibilitychange',()=>{if(R&&document.visibilityState
 /* ---------- Engine ---------- */
 let R=null,tickT=null;
 const rnd=n=>Math.floor(Math.random()*n);
+/* fair shuffle (sorting with a random compare is lopsided in Chrome: with 4 pods, pod 1 was the green 36% of the time and pod 2 only 14%) */
+function shuf(a){for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+/* Find: the next green pod is random, but no pod falls behind the others (every pod gets its turns), and with 3+ pods never the same pod twice in a row */
+function fairPod(pods,st){const c=i=>st.n[i]||0,min=Math.min(...pods.map(c)),rep=pods.length<3;
+  let cand=pods.filter(i=>c(i)<=min+1&&(rep||i!==st.last));if(!cand.length)cand=pods.filter(i=>rep||i!==st.last);
+  const i=cand[rnd(cand.length)];st.n[i]=c(i)+1;st.last=i;return i}
+function findPick(pods,k,st){const g=fairPod(pods,st);return [g,...shuf(pods.filter(i=>i!==g)).slice(0,k-1)]}
 let lastRun=null;
 function start(src,opt={}){
   src=src||sess(S.sel.session);if(!src)return;idleOff();TP=null;S.podOrder.forEach((_,j)=>{const d=podDev(j);if(d)btWrite(d,colorBytes(null))});if(!opt.testId&&!opt.map&&S.podOrder.length&&src.id&&sess(src.id))opt={...opt,map:placeMap(drillPT(src))};const s=cbFix(normal(src));if(s.mode==='find'&&fpN(s)>1){s.lanes=fpN(s);s.lanePods=Math.floor(s.pods/s.lanes);s.pods=s.lanes*s.lanePods;s.layout=laneLay(s.lanes,s.lanePods)}lastRun={src,opt};
@@ -997,8 +1004,8 @@ const delay=s=>s.dmin+Math.random()*Math.max(0,s.dmax-s.dmin);
 function laneNext(l){clearTimeout(R.tm['N'+l.k]);if(!working())return;R.tm['N'+l.k]=setTimeout(()=>laneFire(l),Math.max(250,delay(R.s)))}
 function laneOff(l){for(const i of l.pods)if(R.lit.has(i))unlight(i)}
 function laneTarget(){const s=R.s;if(s.colors.length<2)return;const el=$('target');el.hidden=false;el.innerHTML=R.lanes.map(l=>`<span>P${l.k+1}</span><i style="background:${COLORS[l.tc]||'#333'}"></i><b>${l.tc||''}</b>`).join('<span style="margin:0 6px">·</span>')}
-function laneFind(l){const s=R.s,m=l.pods.length,k=litN(s,m),pick=l.pods.slice().sort(()=>Math.random()-.5).slice(0,k);
-  const tc=pickCol(pick[0]),dec=Object.keys(COLORS).filter(c=>decoyOk(c,tc)).sort(()=>Math.random()-.5);
+function laneFind(l){const s=R.s,m=l.pods.length,k=litN(s,m),pick=findPick(l.pods,k,l.fp||(l.fp={n:{},last:-1}));
+  const tc=pickCol(pick[0]),dec=shuf(Object.keys(COLORS).filter(c=>decoyOk(c,tc)));
   l.tc=tc;laneTarget();pick.forEach((i,j)=>j===0?light(i,COLORS[tc],'go',l.k):light(i,COLORS[dec[(j-1)%dec.length]],'no',l.k));
   if(s.timeout>0)R.tm['L'+l.k]=setTimeout(()=>{if(!working())return;const left=l.pods.some(i=>R.lit.get(i)?.t==='go');laneOff(l);if(left){l.miss++;R.miss++;stats()}laneNext(l)},s.timeout)}
 function laneFire(l){if(!working())return;const s=R.s,m=l.pods.length;let j;if(s.mode==='find')return laneFind(l);
@@ -1023,8 +1030,8 @@ function fire(){
   if(!working())return;const s=R.s,n=s.pods;R.litAt=performance.now();beep();
   if(s.mode==='clearall'){for(let i=0;i<n;i++)light(i,COLORS[pickCol(i)],'go')}
   else if(s.mode==='find'){
-    const k=litN(s,n),pick=[...Array(n).keys()].sort(()=>Math.random()-.5).slice(0,k);
-    const tc=pickCol(pick[0]),decoys=Object.keys(COLORS).filter(c=>decoyOk(c,tc)).sort(()=>Math.random()-.5);
+    const k=litN(s,n),pick=findPick([...Array(n).keys()],k,R.fp||(R.fp={n:{},last:-1}));
+    const tc=pickCol(pick[0]),decoys=shuf(Object.keys(COLORS).filter(c=>decoyOk(c,tc)));
     if(s.colors.length>1&&tc!==R.tcol){R.tcol=tc;showTarget(tc);say(tc)}
     pick.forEach((i,j)=>j===0?light(i,COLORS[tc],'go'):light(i,COLORS[decoys[(j-1)%decoys.length]],'no'))}
   else{let i;
