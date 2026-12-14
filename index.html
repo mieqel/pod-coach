@@ -925,10 +925,12 @@ let R=null,tickT=null;
 const rnd=n=>Math.floor(Math.random()*n);
 /* fair shuffle (sorting with a random compare is lopsided in Chrome: with 4 pods, pod 1 was the green 36% of the time and pod 2 only 14%) */
 function shuf(a){for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
-/* Find: the next green pod is random, but no pod falls behind the others (every pod gets its turns), and with 3+ pods never the same pod twice in a row */
-function fairPod(pods,st){const c=i=>st.n[i]||0,min=Math.min(...pods.map(c)),rep=pods.length<3;
-  let cand=pods.filter(i=>c(i)<=min+1&&(rep||i!==st.last));if(!cand.length)cand=pods.filter(i=>rep||i!==st.last);
-  const i=cand[rnd(cand.length)];st.n[i]=c(i)+1;st.last=i;return i}
+/* Fair random: the next pod (or colour) is random, but none falls behind the others (every pod gets its turns).
+   With 3+ to pick from, never the same one twice in a row; with 2, at most twice in a row (norep: never). st=fst() per game, player or lane. */
+function fairPod(pods,st,norep){const c=i=>st.n[i]||0,min=Math.min(...pods.map(c)),ok=i=>i!==st.last||(!norep&&pods.length<3&&!(st.run>1));
+  let cand=pods.filter(i=>c(i)<=min+1&&ok(i));if(!cand.length)cand=pods.filter(ok);if(!cand.length)cand=pods;
+  const i=cand[rnd(cand.length)];st.n[i]=c(i)+1;st.run=i===st.last?st.run+1:1;st.last=i;return i}
+const fst=()=>({n:{},last:-1}),ixs=n=>[...Array(n).keys()];
 function findPick(pods,k,st){const g=fairPod(pods,st);return [g,...shuf(pods.filter(i=>i!==g)).slice(0,k-1)]}
 let lastRun=null;
 function start(src,opt={}){
@@ -944,7 +946,7 @@ function start(src,opt={}){
   R={s,round:1,phase:'ready',end:performance.now()+ready*1000,hits:0,miss:0,err:0,rts:[],rh:Array(s.rounds).fill(0),seq:-1,last:-1,lit:new Map(),tm:{},ptm:{},fx:[],roundHits:0,lastSec:null,
      ph:Array.from({length:np},()=>({hits:0,miss:0,rts:[]})),memLen:Math.max(2,s.memStart||3),mem:null,client:opt.client!==undefined?opt.client:S.sel.client,onHit,times:[],splits:[],testId:opt.testId,variant:opt.variant||'',map:opt.map||null};
   for(let i=0;i<s.pods;i++)setPod(i,null);
-  if(s.mode==='duel'){const per=Math.max(1,Math.floor(s.pods/2)),n=s.random||20,base=[];for(let k=0;k<n;k++){let q;do{q=rnd(per)}while(per>1&&q===base[k-1]);base.push(q)}
+  if(s.mode==='duel'){const per=Math.max(1,Math.floor(s.pods/2)),n=s.random||20,base=[],fs=fst();for(let k=0;k<n;k++)base.push(fairPod(ixs(per),fs,1));
     R.dp=[0,1].map(p=>({steps:base.map(q=>p*per+q),si:0,prevT:0,splits:[],done:null,err:0}));R.clients=[R.client,opt.client2||''];
     const nm=R.clients.map((id,p)=>client(id)?.name||pcol(s,p));if(nm[0]===nm[1])nm.forEach((x,p)=>{if(x!==pcol(s,p))nm[p]=x+' ('+pcol(s,p).toLowerCase()+')'});R.dpNames=nm}
   if((s.lanes|0)>1){const n=s.lanes,m=s.lanePods||Math.floor(s.pods/n);R.lanes=Array.from({length:n},(_,k)=>({k,pods:Array.from({length:m},(_,j)=>k*m+j),last:-1,seq:-1,hits:0,miss:0,err:0,rts:[]}));
@@ -955,7 +957,7 @@ function start(src,opt={}){
   if(s.mode==='beep'){R.bw=new Map();const n=bpN(s);for(let k=0;k<n;k++)bWait(n>1?2*k:0,n>1?COLORS[pcol(s,k)]:COLORS[s.colors[0]])}
   if(R.lanes)R.lcols=lnCols(s);
   if(R.lanes&&ready>0){const C=lnCols(s);R.lc=R.lanes.map(l=>COLORS[C[l.k]]);R.lanes.forEach(l=>l.pods.forEach(i=>setPod(i,R.lc[l.k])));$('grid').classList.add('lnrdy')}
-  if(s.mode==='steps'){if(s.random>0||!s.steps?.length){const n=s.random||10,st=[];for(let k=0;k<n;k++){let p;do{p=rnd(s.pods)}while(s.pods>1&&p===st[k-1]?.p);st.push({p,c:null})}R.steps=st}else R.steps=s.steps.filter(x=>x.p<s.pods)}
+  if(s.mode==='steps'){if(s.random>0||!s.steps?.length){const n=s.random||10,st=[],fs=fst();for(let k=0;k<n;k++)st.push({p:fairPod(ixs(s.pods),fs,1),c:null});R.steps=st}else R.steps=s.steps.filter(x=>x.p<s.pods)}
   $('run-name').textContent=s.name;$('run-who').textContent=s.mode==='duel'?R.dpNames.join(' vs '):R.bpl?R.bpNames.join(' · '):R.lanes?R.lnNames.join(' · '):client(R.client)?.name||'No client';
   $('st-hits-l').textContent=s.mode==='memory'?'Patterns':s.mode==='steps'?'Step':s.mode==='duel'?'Lights hit':s.mode==='beep'?'Shuttles':'Hits';
   $('st-avg').parentElement.querySelector('small').textContent=s.mode==='steps'?'Last split':'Avg ms';
@@ -970,7 +972,7 @@ function start(src,opt={}){
 function laneBanner(sec){$('banner').className='banner';$('banner').innerHTML=`<div><b>${sec>0?sec:'Go'}</b><small>Get ready</small><small class="lnhint">Each player's pods glow their colour</small></div>`}
 function light(i,col,t,p){R.lit.set(i,{t,p,col,at:performance.now()});setPod(i,col);
   if(S.cb&&t==='no'&&R.s.mode!=='find'){let on=true;clearInterval(R.bk?.[i]);(R.bk=R.bk||{})[i]=setInterval(()=>{const e=R&&R.lit.get(i);if(!e||e.t!=='no'){clearInterval(R?.bk?.[i]);return}on=!on;setPod(i,on?col:null)},220)}}
-function unlight(i){R.lit.delete(i);clearTimeout(R.tm[i]);if(R.bk&&R.bk[i]){clearInterval(R.bk[i]);delete R.bk[i]}setPod(i,null)}
+function unlight(i){R.lit.delete(i);R.offT=performance.now();clearTimeout(R.tm[i]);if(R.bk&&R.bk[i]){clearInterval(R.bk[i]);delete R.bk[i]}setPod(i,null)}
 function clearLights(){
   clearTimeout(R.lt);if(R.bk){for(const k in R.bk)clearInterval(R.bk[k]);R.bk={}}for(const k in R.tm)clearTimeout(R.tm[k]);for(const k in R.ptm)clearTimeout(R.ptm[k]);R.fx.forEach(clearTimeout);
   R.tm={};R.ptm={};R.fx=[];R.lit.clear();R.mem=null;podEls.forEach(e=>e.classList.remove('ready'));for(let i=0;i<R.s.pods;i++)setPod(i,null)}
@@ -1004,14 +1006,14 @@ const delay=s=>s.dmin+Math.random()*Math.max(0,s.dmax-s.dmin);
 function laneNext(l){clearTimeout(R.tm['N'+l.k]);if(!working())return;R.tm['N'+l.k]=setTimeout(()=>laneFire(l),Math.max(250,delay(R.s)))}
 function laneOff(l){for(const i of l.pods)if(R.lit.has(i))unlight(i)}
 function laneTarget(){const s=R.s;if(s.colors.length<2)return;const el=$('target');el.hidden=false;el.innerHTML=R.lanes.map(l=>`<span>P${l.k+1}</span><i style="background:${COLORS[l.tc]||'#333'}"></i><b>${l.tc||''}</b>`).join('<span style="margin:0 6px">·</span>')}
-function laneFind(l){const s=R.s,m=l.pods.length,k=litN(s,m),pick=findPick(l.pods,k,l.fp||(l.fp={n:{},last:-1}));
-  const tc=pickCol(pick[0]),dec=shuf(Object.keys(COLORS).filter(c=>decoyOk(c,tc)));
+function laneFind(l){const s=R.s,m=l.pods.length,k=litN(s,m),pick=findPick(l.pods,k,l.fp||(l.fp=fst()));
+  const tc=pickCol(pick[0],l.cs||(l.cs=fst())),dec=shuf(Object.keys(COLORS).filter(c=>decoyOk(c,tc)));
   l.tc=tc;laneTarget();pick.forEach((i,j)=>j===0?light(i,COLORS[tc],'go',l.k):light(i,COLORS[dec[(j-1)%dec.length]],'no',l.k));
   if(s.timeout>0)R.tm['L'+l.k]=setTimeout(()=>{if(!working())return;const left=l.pods.some(i=>R.lit.get(i)?.t==='go');laneOff(l);if(left){l.miss++;R.miss++;stats()}laneNext(l)},s.timeout)}
 function laneFire(l){if(!working())return;const s=R.s,m=l.pods.length;let j;if(s.mode==='find')return laneFind(l);
-  if(s.mode==='sequence')j=l.seq=(l.seq+1)%m;else{do{j=rnd(m)}while(m>1&&j===l.last)}l.last=j;const i=l.pods[j];
+  if(s.mode==='sequence')j=l.seq=(l.seq+1)%m;else j=l.pods.indexOf(fairPod(l.pods,l.fp||(l.fp=fst())));l.last=j;const i=l.pods[j];
   const go=!(s.mode==='gonogo'&&Math.random()*100<s.dpct);
-  if(go)light(i,COLORS[pickCol(i)],'go',l.k);else{const dc=s.dcolors.filter(c=>!s.colors.includes(c));light(i,COLORS[dc.length?dc[rnd(dc.length)]:'Red'],'no',l.k)}
+  if(go)light(i,COLORS[pickCol(i,l.cs||(l.cs=fst()))],'go',l.k);else{const dc=s.dcolors.filter(c=>!s.colors.includes(c));light(i,COLORS[dc.length?dc[rnd(dc.length)]:'Red'],'no',l.k)}
   const t=s.timeout>0?s.timeout:go?0:1500;
   if(t)R.tm['L'+l.k]=setTimeout(()=>{if(!working())return;if(R.lit.has(i)){unlight(i);if(go){l.miss++;R.miss++;stats()}}laneNext(l)},t)}
 function laneHit(i,now,podMs){const e=R.lit.get(i);if(!e||e.p==null)return;const l=R.lanes[e.p];
@@ -1019,25 +1021,29 @@ function laneHit(i,now,podMs){const e=R.lit.get(i);if(!e||e.p==null)return;const
   clearTimeout(R.tm['L'+l.k]);unlight(i);
   if(e.t==='go'){const rt=podMs>0&&podMs<60000?podMs:now-e.at;l.hits++;l.rts.push(rt);counted(rt)}else{l.err++;R.err++;beep(200,.2)}laneNext(l)}
 function next(){clearTimeout(R.lt);if(!working())return;R.lt=setTimeout(fire,delay(R.s))}
-function pickCol(i){const s=R.s,c=s.colors.length?s.colors:[s.color];if(c.length===1||s.cmode==='one')return c[0];
-  if(s.cmode==='cycle')return c[(R.ci=(R.ci??-1)+1)%c.length];
+function pickCol(i,cs){const s=R.s,c=s.colors.length?s.colors:[s.color];if(c.length===1||s.cmode==='one')return c[0];
+  if(s.cmode==='cycle'){const o=cs||R;return c[(o.ci=(o.ci??-1)+1)%c.length]}
   if(s.cmode==='pod')return c[i%c.length];
   if(s.cmode==='round')return c[(R.round-1)%c.length];
-  let x;do{x=c[rnd(c.length)]}while(x===R.lastCol&&c.length>1);return R.lastCol=x}
+  return fairPod(c,cs||R.cs||(R.cs=fst()))}
 function showTarget(name,avoid){const el=$('target');if(!name){el.hidden=true;return}el.hidden=false;
   el.innerHTML=`<span>Hit</span><i style="background:${COLORS[name]}"></i><b>${name}</b>${avoid?`<span style="margin-left:10px">Avoid</span>${avoid.map(a=>`<i style="background:${COLORS[a]}"></i>`).join('')}${S.cb?'<span style="margin-left:6px">(they blink)</span>':''}`:''}`}
-function fire(){
-  if(!working())return;const s=R.s,n=s.pods;R.litAt=performance.now();beep();
+function fire(pre){
+  if(!working())return;const s=R.s,n=s.pods;
+  if(pre==null&&!['clearall','sequence','home'].includes(s.mode)){pre=s.mode==='find'?findPick(ixs(n),litN(s,n),R.fp||(R.fp=fst())):fairPod(ixs(n),R.fp||(R.fp=fst()));
+    /* the same pod again: it stays dark for a moment first, so it is clearly a new light (not a missed tap) */
+    const w=(pre[0]??pre)===R.last?260-(performance.now()-(R.offT||0)):0;if(w>0){const q=pre;R.lt=setTimeout(()=>fire(q),w);return}}
+  R.litAt=performance.now();beep();
   if(s.mode==='clearall'){for(let i=0;i<n;i++)light(i,COLORS[pickCol(i)],'go')}
   else if(s.mode==='find'){
-    const k=litN(s,n),pick=findPick([...Array(n).keys()],k,R.fp||(R.fp={n:{},last:-1}));
+    const pick=pre;R.last=pick[0];
     const tc=pickCol(pick[0]),decoys=shuf(Object.keys(COLORS).filter(c=>decoyOk(c,tc)));
     if(s.colors.length>1&&tc!==R.tcol){R.tcol=tc;showTarget(tc);say(tc)}
     pick.forEach((i,j)=>j===0?light(i,COLORS[tc],'go'):light(i,COLORS[decoys[(j-1)%decoys.length]],'no'))}
   else{let i;
     if(s.mode==='sequence')i=R.seq=(R.seq+1)%n;
-    else if(s.mode==='home')i=(R.last===0||n<2)?(n<2?0:1+rnd(n-1)):0;
-    else{do{i=rnd(n)}while(n>1&&i===R.last)}
+    else if(s.mode==='home')i=(R.last===0||n<2)?(n<2?0:fairPod(ixs(n).slice(1),R.fp||(R.fp=fst()))):0;
+    else i=pre;
     R.last=i;const target=!(s.mode==='gonogo'&&Math.random()*100<s.dpct);
     if(target)light(i,COLORS[pickCol(i)],'go');else{const dc=s.dcolors.filter(c=>!s.colors.includes(c));light(i,COLORS[dc.length?dc[rnd(dc.length)]:(s.colors.includes('Red')?'Blue':'Red')],'no');if(!(s.timeout>0))R.tm[-1]=setTimeout(()=>{if(!working())return;for(const [j] of [...R.lit])unlight(j);next()},1500)}}
   if(s.timeout>0)R.tm[-1]=setTimeout(()=>{if(!working())return;
@@ -1046,11 +1052,11 @@ function fire(){
 }
 function lightPlayer(p){
   clearTimeout(R.ptm[p]);if(!working())return;const s=R.s;
-  R.ptm[p]=setTimeout(()=>{if(!working())return;
+  const d=delay(s);R.ptm[p]=setTimeout(()=>{if(!working())return;
     const free=[...Array(s.pods).keys()].filter(i=>!R.lit.has(i));
     if(!free.length){R.ptm[p]=setTimeout(()=>lightPlayer(p),150);return}
-    const i=free[rnd(free.length)];beep(700+p*150,.08);light(i,COLORS[pcol(s,p)],'p',p);
-    if(s.timeout>0)R.tm[i]=setTimeout(()=>{if(!working()||R.lit.get(i)?.p!==p)return;unlight(i);R.ph[p].miss++;R.miss++;R.late={ids:[i],t:performance.now(),p};stats();lightPlayer(p)},s.timeout)},delay(s));
+    const i=fairPod(free,(R.pfp||(R.pfp=[]))[p]||(R.pfp[p]=fst()),d<260);beep(700+p*150,.08);light(i,COLORS[pcol(s,p)],'p',p);
+    if(s.timeout>0)R.tm[i]=setTimeout(()=>{if(!working()||R.lit.get(i)?.p!==p)return;unlight(i);R.ph[p].miss++;R.miss++;R.late={ids:[i],t:performance.now(),p};stats();lightPlayer(p)},s.timeout)},d);
 }
 /* memory: Watch -> pattern -> YOUR TURN (pods glow softly = tap these) */
 const DIM='#2a2a2a';
@@ -1064,7 +1070,7 @@ function memHint(m){clearTimeout(R.tm.mh);if(!R.s.memAssist)return;R.tm.mh=setTi
 function showPattern(replay){
   if(!working())return;const s=R.s,n=s.pods,len=R.memLen,easy=!!s.memAssist;
   let pat=replay&&R.lastPat&&R.lastPat.length===len?R.lastPat:[];
-  if(pat!==R.lastPat){for(let k=0;k<len;k++){let i;do{i=rnd(n)}while(n>1&&i===pat[k-1]);pat.push(i)}}
+  if(pat!==R.lastPat){const fs=R.mfp||(R.mfp=fst());fs.last=-1;for(let k=0;k<len;k++)pat.push(fairPod(ixs(n),fs,1))}
   R.lastPat=pat;R.mem={pat,pos:0,show:true};memReady(false);stats();
   const gap=Math.max(350,s.dmin||600),lead=easy?1600:900;
   memBanner('👀 Watch',`${replay?'Same pattern again · ':''}${len} lights`);say(replay?'Watch again':'Watch');beep(600,.12);
