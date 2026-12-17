@@ -198,3 +198,6 @@ details.more > .stack {
     opacity: 0.15;
   }
 }
+.tcard .fscore {
+  display: none;
+}

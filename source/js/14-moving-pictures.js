@@ -90,15 +90,17 @@ function filmPicture(spec, plan) {
 }
 
 /* The page shows the film when motion is OK, otherwise the usual still drawing. */
-function drillPicture(s) {
-  if (!motionOK()) return drillArt(s);
+function drillFilm(s, id = 'f', tap = true) {
   const plan = filmPlan(s),
     spec = drillDecor({ layout: plan.L }, cbFix(s));
-  spec.id = 'f' + s.id;
+  spec.id = id + s.id;
   spec.ground = 'gym';
-  spec.tap = true;
+  spec.tap = tap;
   if (s.mode === 'steps' && !plan.random) spec.steps = plan.steps;
   return filmPicture(spec, plan);
+}
+function drillPicture(s) {
+  return motionOK() ? drillFilm(s) : drillArt(s);
 }
 function testPicture(t) {
   return motionOK()
@@ -466,4 +468,55 @@ function playFilm(box, plan) {
   })().catch((e) => {
     if (e !== STOP) console.warn('film', e);
   });
+}
+
+/* On a computer, pointing at a drill or test card plays its film right in the card. */
+const canHover = () => matchMedia('(hover: hover)').matches;
+const tallArt = (svg) =>
+  svg
+    .replace('viewBox="0 0 160 100"', 'viewBox="0 -36 160 136"')
+    .replace(/<rect width="160" height="100"/g, '<rect y="-36" width="160" height="136"');
+let hoverCard = null;
+
+document.addEventListener(
+  'mouseenter',
+  (e) => {
+    const card = e.target;
+    if (!(card instanceof Element) || !card.matches('.tcard') || !canHover() || !motionOK())
+      return;
+    const still = card.querySelector('svg');
+    if (!still) return;
+    let film, plan;
+    if (card.dataset.id) {
+      const s = sess(card.dataset.id);
+      if (!s) return;
+      plan = filmPlan(s);
+      film = tallArt(drillFilm(s, 'h', false));
+    } else if (card.dataset.t) {
+      const t = test(card.dataset.t);
+      if (!t) return;
+      plan = filmPlan(t, true);
+      film = filmPicture({ ...testDecor(t), id: 'h' + t.id }, plan);
+    } else return;
+    stopHover();
+    hoverCard = { card, still: still.outerHTML };
+    still.outerHTML = film;
+    playFilm(card, plan);
+  },
+  true,
+);
+document.addEventListener(
+  'mouseleave',
+  (e) => {
+    if (hoverCard && e.target === hoverCard.card) stopHover();
+  },
+  true,
+);
+function stopHover() {
+  if (!hoverCard) return;
+  const { card, still } = hoverCard;
+  hoverCard = null;
+  filmRun++;
+  const svg = card.querySelector('svg');
+  if (svg && card.isConnected) svg.outerHTML = still;
 }
