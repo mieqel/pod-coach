@@ -832,3 +832,126 @@ $('ts-opt').onclick = $('ts-lv').onclick = (e) => {
   save();
   renderTest();
 };
+
+/*
+ * "Find the colour" as a short film at the top of its drill page: the target colour lights up
+ * among decoys, a hand taps it, it goes dark, and the next one lights somewhere else.
+ * Same pods and colours as the real game (colorblind mode included). People who turn off
+ * motion on their phone get the first frame as a still picture.
+ */
+const FILM_TAPS = 5;
+let filmRun = 0;
+
+const filmFits = (s) => s.mode === 'find' && fpN(s) <= 1;
+
+function findFilm(s) {
+  s = cbFix(s);
+  const layout = drillPT(s).layout,
+    n = layout.length,
+    target = (s.colors || ['Green'])[0],
+    decoys = Object.keys(COLORS).filter((c) => decoyOk(c, target)),
+    first = Math.min(1, n - 1),
+    lit = litN(s, n);
+  const caption = `Tap only ${target.toUpperCase()}. Leave the others.`;
+  const picture = art({
+    id: 'f' + s.id,
+    ground: 'gym',
+    layout,
+    dim: [...Array(n).keys()],
+    tap: true,
+    cap: caption,
+  });
+
+  let pods = '';
+  layout.forEach(([x, y], i) => {
+    const on = i === first ? target : i < lit ? decoys[i % decoys.length] : '';
+    const c = on ? COLORS[on] : 'none';
+    pods +=
+      `<ellipse class="fglow" cx="${x}" cy="${y + 1}" rx="15" ry="6" fill="${c}" opacity="${on ? 0.35 : 0}"/>` +
+      `<ellipse class="ftop" cx="${x}" cy="${y - 0.3}" rx="5.6" ry="2" fill="${c}" opacity="${on ? 1 : 0}"/>`;
+  });
+  const [hx, hy] = layout[first];
+  const film =
+    `<g class="film" pointer-events="none" transform="translate(8 -4) scale(.9)">${pods}` +
+    '<ellipse class="fring" rx="5" ry="2" fill="none" stroke="#fff" stroke-width=".9"/>' +
+    `<text class="fhand" font-size="13" text-anchor="middle" style="transform:translate(${hx + 1}px,${hy + 12}px)">${HAND}</text>` +
+    '</g><text class="fscore" x="152" y="11" text-anchor="end" font-size="7" font-weight="800" fill="#fff" font-family="Archivo,sans-serif"></text>';
+  return picture.replace(/<\/svg>$/, film + '</svg>');
+}
+
+function playFindFilm(s) {
+  const run = ++filmRun,
+    svg = $('dr-hero').querySelector('.film')?.ownerSVGElement;
+  if (!svg || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  s = cbFix(s);
+  const layout = drillPT(s).layout,
+    n = layout.length,
+    target = (s.colors || ['Green'])[0],
+    decoys = Object.keys(COLORS).filter((c) => decoyOk(c, target)),
+    lit = litN(s, n);
+  const glow = [...svg.querySelectorAll('.fglow')],
+    top = [...svg.querySelectorAll('.ftop')],
+    hand = svg.querySelector('.fhand'),
+    ring = svg.querySelector('.fring'),
+    cap = [...svg.querySelectorAll(':scope > text')].find((t) => !t.classList.contains('fscore')),
+    score = svg.querySelector('.fscore'),
+    capText = cap.textContent;
+
+  const playing = () => run === filmRun && svg.isConnected && cur === 'drill';
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+  const light = (i, colour) => {
+    const c = colour ? COLORS[colour] : 'none';
+    glow[i].setAttribute('fill', c);
+    glow[i].setAttribute('opacity', colour ? 0.35 : 0);
+    top[i].setAttribute('fill', c);
+    top[i].setAttribute('opacity', colour ? 1 : 0);
+  };
+  const allOff = () => glow.forEach((_, i) => light(i, ''));
+  const handTo = (x, y) => (hand.style.transform = `translate(${x}px,${y}px)`);
+  const tap = (i) => {
+    const [x, y] = layout[i];
+    ring.setAttribute('cx', x);
+    ring.setAttribute('cy', y - 0.3);
+    ring.classList.remove('go');
+    void ring.getBBox();
+    ring.classList.add('go');
+    light(i, 'White');
+  };
+
+  (async () => {
+    let last = -1,
+      taps = 0;
+    await wait(900);
+    allOff();
+    handTo(80, 140);
+    while (playing()) {
+      await wait(500);
+      if (!playing()) break;
+      let pod = rnd(n);
+      if (n > 1) while (pod === last) pod = rnd(n);
+      last = pod;
+      light(pod, target);
+      shuf([...Array(n).keys()].filter((i) => i !== pod))
+        .slice(0, lit - 1)
+        .forEach((i) => light(i, decoys[rnd(decoys.length)]));
+      await wait(250);
+      const [x, y] = layout[pod];
+      handTo(x + 1, y + 12);
+      await wait(800);
+      if (!playing()) break;
+      tap(pod);
+      score.textContent = `${++taps} ✓`;
+      await wait(160);
+      allOff();
+      handTo(x + 1, y + 22);
+      if (taps >= FILM_TAPS) {
+        cap.textContent = `${taps} in a row, nice! Only the ${target.toLowerCase()} ones.`;
+        handTo(80, 140);
+        await wait(2000);
+        taps = 0;
+        score.textContent = '';
+        cap.textContent = capText;
+      }
+    }
+  })();
+}
