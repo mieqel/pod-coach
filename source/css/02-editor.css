@@ -1,0 +1,202 @@
+/*
+ * The drill editor.
+ */
+
+/* edit screen */
+.sec {
+  display: grid;
+  gap: 4px;
+}
+.sec > h3 {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--mute);
+  margin: 10px 0 2px;
+  letter-spacing: 0;
+  font-stretch: 100%;
+}
+.field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.field:last-child {
+  border-bottom: 0;
+}
+.field > div:first-child {
+  display: grid;
+  flex: 1 1 180px;
+}
+.field b {
+  font-weight: 600;
+}
+.field small {
+  color: var(--mute);
+  font-size: 14px;
+}
+.step {
+  display: flex;
+  align-items: center;
+  background: #0f1115;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  overflow: hidden;
+}
+.step button {
+  width: 52px;
+  height: 52px;
+  border: 0;
+  background: var(--panel2);
+  font-size: 28px;
+  line-height: 1;
+  cursor: pointer;
+}
+.step button:active {
+  background: #30343d;
+}
+.step input {
+  width: 76px;
+  height: 52px;
+  border: 0;
+  background: none;
+  text-align: center;
+  font: condensed 800 26px var(--f);
+  color: var(--ink);
+}
+.step span {
+  color: var(--mute);
+  font-size: 14px;
+  padding-right: 10px;
+  margin-left: -8px;
+}
+.seg {
+  display: flex;
+  background: #0f1115;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 4px;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.seg button {
+  flex: 1;
+  border: 0;
+  background: none;
+  border-radius: 16px;
+  padding: 10px 14px;
+  min-height: 46px;
+  font-weight: 600;
+  color: var(--mute);
+  cursor: pointer;
+}
+.seg2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  flex: 1 1 100%;
+}
+.seg button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--bg);
+}
+.seg button[aria-pressed="true"] small {
+  color: var(--bg) !important;
+  opacity: 0.75 !important;
+}
+.seg button {
+  overflow-wrap: anywhere;
+}
+.swatch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.swatch button {
+  --c: #fff;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 3px solid transparent;
+  background: var(--c);
+  cursor: pointer;
+  box-shadow: inset 0 0 0 2px #0006;
+}
+.swatch button[aria-pressed="true"]::after {
+  content: "✓";
+  display: grid;
+  place-items: center;
+  height: 100%;
+  font-weight: 800;
+  color: #000;
+  font-size: 18px;
+}
+.swatch button[aria-pressed="true"] {
+  border-color: var(--ink);
+  box-shadow:
+    0 0 0 3px var(--bg) inset,
+    0 0 14px var(--c);
+}
+.typecard {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  border: 1px solid color-mix(in srgb, var(--m) 50%, var(--line));
+  background: #101216;
+  border-radius: 18px;
+  padding: 12px 14px;
+}
+.typecard {
+  flex-wrap: wrap;
+}
+.typecard > div {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+.typecard b {
+  font-size: 18px;
+}
+.typecard p {
+  margin-top: 2px;
+  font-size: 14px;
+}
+.modes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+  gap: 8px;
+}
+@media (max-width: 520px) {
+  .modes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.mode {
+  --m: #888;
+  text-align: left;
+  border: 1px solid var(--line);
+  background: #101216;
+  border-radius: 18px;
+  padding: 10px 12px;
+  cursor: pointer;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 52px;
+}
+.mode .mini i {
+  width: 18px;
+  height: 18px;
+  box-shadow: none;
+}
+.mode small {
+  color: var(--mute);
+  font-size: 14px;
+  line-height: 1.35;
+}
+.mode[aria-pressed="true"] {
+  border-color: var(--m);
+  background: color-mix(in srgb, var(--m) 14%, #15181c);
+  box-shadow: inset 0 0 0 1px var(--m);
+}

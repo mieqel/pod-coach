@@ -1,0 +1,310 @@
+/*
+ * Settings.
+ */
+
+/* settings */
+.sgroup {
+  display: grid;
+  gap: 10px;
+}
+.sgroup > h3 {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--mute);
+  font-stretch: 100%;
+  margin: 6px 2px 0;
+}
+.tog.wide {
+  padding: 14px 16px;
+  border-radius: 22px;
+}
+.tog.wide span.t {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+}
+.tog.wide small {
+  color: var(--mute);
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.dcard::after,
+.tcard::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    90% 55% at 50% 105%,
+    color-mix(in srgb, var(--m, #6a7180) 30%, transparent),
+    transparent 72%
+  );
+}
+.tcard {
+  --m: #5a6272;
+}
+.field.col {
+  display: grid;
+  gap: 10px;
+}
+.pace {
+  display: flex;
+  flex-wrap: wrap;
+}
+.seg.pace button {
+  flex: 1 1 64px;
+  white-space: nowrap;
+}
+.seg.pace button small {
+  white-space: nowrap;
+}
+.pace button:first-child {
+  flex-basis: 100%;
+}
+.pace button {
+  font-size: 17px;
+  font-weight: 800;
+  padding: 10px 6px;
+}
+.pace button small {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  opacity: 0.8;
+  margin-top: 2px;
+}
+.dhero .dtx > p {
+  color: #d9dde4;
+  line-height: 1.45;
+}
+.dhero .taphint {
+  margin: 0;
+  font-size: 13px;
+}
+.thead {
+  display: grid;
+  gap: 10px;
+}
+.thead .obj {
+  font-size: 17px;
+  color: #e3e6ec;
+  line-height: 1.45;
+}
+.ichips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ichips span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #ffffff10;
+  border: 1px solid #ffffff1c;
+  border-radius: 999px;
+  padding: 4px 12px 4px 8px;
+  font-weight: 600;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.ichips svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: #eef0f4;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ichips small {
+  color: var(--mute);
+  font-weight: 500;
+}
+#ts-how h4 {
+  margin: 0 0 4px;
+  font-size: 17px;
+}
+#ts-how > div + div {
+  margin-top: 4px;
+}
+.edend {
+  margin-top: 6px;
+}
+.favb {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 8px 16px 8px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+}
+.heart {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linejoin: round;
+}
+.favb[aria-pressed="true"] {
+  color: #ff5c7a;
+  border-color: #ff5c7a66;
+  background: #2a0f16;
+}
+.favb[aria-pressed="true"] .heart,
+.fav[aria-pressed="true"] .heart {
+  fill: #ff5c7a;
+  stroke: #ff5c7a;
+}
+.tcard .fav .heart {
+  width: 22px;
+  height: 22px;
+}
+.tcard .fav[aria-pressed="true"] {
+  background: #2a0f16cc;
+  border-color: #ff5c7a88;
+}
+.phead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.pstat {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 15px;
+  border-radius: 999px;
+  padding: 5px 12px;
+  background: #ffffff0d;
+}
+.pstat i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #6b7280;
+}
+.pstat.ok {
+  color: var(--ok);
+  background: #3fe07c18;
+}
+.pstat.ok i {
+  background: var(--ok);
+  box-shadow: 0 0 10px var(--ok);
+}
+.pstat.warn {
+  color: #ffd23a;
+  background: #ffd23a14;
+}
+.pstat.warn i {
+  background: #ffd23a;
+}
+.pstat.busy {
+  color: #ffd23a;
+}
+.pstat.busy i {
+  background: #ffd23a;
+  animation: pblink 1s infinite;
+}
+.pstat.none {
+  color: var(--mute);
+}
+.ptiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 8px;
+}
+.pt {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 10px 4px 8px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: #101216;
+  color: var(--ink);
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+.pt i {
+  width: 34px;
+  height: 14px;
+  border-radius: 50%;
+  background: #3a3f49;
+  border: 2px solid #555b66;
+  margin-bottom: 4px;
+  transition: all 0.15s;
+}
+.pt b {
+  font: condensed 800 20px/1 var(--f);
+}
+.pt small {
+  font-size: 12px;
+  color: var(--mute);
+  white-space: nowrap;
+}
+.pt.on {
+  border-color: #3fe07c66;
+  background: #0f1d15;
+}
+.pt.on i {
+  background: var(--ok);
+  border-color: #b6f5cb;
+  box-shadow: 0 0 14px var(--ok);
+}
+.pt.on small {
+  color: var(--ok);
+}
+.pt.busy i {
+  background: #ffd23a;
+  border-color: #ffe98f;
+  animation: pblink 1s infinite;
+}
+.pt.unused {
+  opacity: 0.5;
+}
+.pt.ghost {
+  border-style: dashed;
+  cursor: default;
+}
+.pt.ghost i {
+  background: none;
+  border-style: dashed;
+}
+.pt.tap {
+  background: #fff;
+  border-color: #fff;
+  color: #0b0c0f;
+}
+.pt.tap i {
+  background: #fff;
+  border-color: #fff;
+  box-shadow: 0 0 22px #fff;
+}
+.pt.tap small {
+  color: #0b0c0f;
+}
+@keyframes pblink {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pt.busy i,
+  .pstat.busy i {
+    animation: none;
+  }
+}
