@@ -470,53 +470,86 @@ function playFilm(box, plan) {
   });
 }
 
-/* On a computer, pointing at a drill or test card plays its film right in the card. */
+/*
+ * Films in the drill and test lists: on a computer, the card under the mouse plays; on a
+ * phone, the card in the middle of the screen plays while you scroll. One card at a time.
+ */
 const canHover = () => matchMedia('(hover: hover)').matches;
 const tallArt = (svg) =>
   svg
     .replace('viewBox="0 0 160 100"', 'viewBox="0 -36 160 136"')
     .replace(/<rect width="160" height="100"/g, '<rect y="-36" width="160" height="136"');
-let hoverCard = null;
+let playingCard = null;
+
+function playCard(card) {
+  if (!motionOK() || (playingCard && playingCard.card === card)) return;
+  const still = card.querySelector('svg');
+  if (!still) return;
+  let film, plan;
+  if (card.dataset.id) {
+    const s = sess(card.dataset.id);
+    if (!s) return;
+    plan = filmPlan(s);
+    film = tallArt(drillFilm(s, 'h', false));
+  } else if (card.dataset.t) {
+    const t = test(card.dataset.t);
+    if (!t) return;
+    plan = filmPlan(t, true);
+    film = filmPicture({ ...testDecor(t), id: 'h' + t.id }, plan);
+  } else return;
+  stopCard();
+  playingCard = { card, still: still.outerHTML };
+  still.outerHTML = film;
+  playFilm(card, plan);
+}
+function stopCard() {
+  if (!playingCard) return;
+  const { card, still } = playingCard;
+  playingCard = null;
+  filmRun++;
+  const svg = card.querySelector('svg');
+  if (svg && card.isConnected) svg.outerHTML = still;
+}
 
 document.addEventListener(
   'mouseenter',
   (e) => {
-    const card = e.target;
-    if (!(card instanceof Element) || !card.matches('.tcard') || !canHover() || !motionOK())
-      return;
-    const still = card.querySelector('svg');
-    if (!still) return;
-    let film, plan;
-    if (card.dataset.id) {
-      const s = sess(card.dataset.id);
-      if (!s) return;
-      plan = filmPlan(s);
-      film = tallArt(drillFilm(s, 'h', false));
-    } else if (card.dataset.t) {
-      const t = test(card.dataset.t);
-      if (!t) return;
-      plan = filmPlan(t, true);
-      film = filmPicture({ ...testDecor(t), id: 'h' + t.id }, plan);
-    } else return;
-    stopHover();
-    hoverCard = { card, still: still.outerHTML };
-    still.outerHTML = film;
-    playFilm(card, plan);
+    if (e.target instanceof Element && e.target.matches('.tcard') && canHover()) playCard(e.target);
   },
   true,
 );
 document.addEventListener(
   'mouseleave',
   (e) => {
-    if (hoverCard && e.target === hoverCard.card) stopHover();
+    if (playingCard && e.target === playingCard.card && canHover()) stopCard();
   },
   true,
 );
-function stopHover() {
-  if (!hoverCard) return;
-  const { card, still } = hoverCard;
-  hoverCard = null;
-  filmRun++;
-  const svg = card.querySelector('svg');
-  if (svg && card.isConnected) svg.outerHTML = still;
+
+/* phones: watch which cards cross the middle of the screen */
+const midCards = new Set();
+const cardWatch =
+  'IntersectionObserver' in window
+    ? new IntersectionObserver(
+        (entries) => {
+          for (const e of entries) e.isIntersecting ? midCards.add(e.target) : midCards.delete(e.target);
+          if (canHover()) return;
+          const mid = innerHeight / 2,
+            dist = (c) => {
+              const r = c.getBoundingClientRect();
+              return Math.abs(r.top + r.height / 2 - mid);
+            },
+            best = [...midCards].filter((c) => c.isConnected).sort((a, b) => dist(a) - dist(b))[0];
+          if (best) playCard(best);
+          else stopCard();
+        },
+        { rootMargin: '-35% 0px -35% 0px' },
+      )
+    : null;
+function watchCards(grid) {
+  if (!cardWatch) return;
+  cardWatch.disconnect();
+  midCards.clear();
+  if (playingCard && !playingCard.card.isConnected) playingCard = null;
+  grid.querySelectorAll('.tcard').forEach((c) => cardWatch.observe(c));
 }

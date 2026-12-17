@@ -29,7 +29,8 @@ The js files:
 | `10-drill-editor.js` | Creating and editing drills |
 | `11-test-screens.js` | Tests list and test page |
 | `12-pod-placement.js` | Which pod goes on which spot |
-| `13-clients-and-startup.js` | Clients, preferences, install, start-up |
+| `13-moving-pictures.js` | The animations of each game on drill and test pages and cards |
+| `14-clients-and-startup.js` | Clients, preferences, install, start-up |
 
 Why one file in the end: the app has to work offline in a gym, the
 "Download" button saves it as a single file, and it installs on phones as an

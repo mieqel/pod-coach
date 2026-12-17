@@ -83,6 +83,7 @@ function renderHome() {
           `<button class="tcard dcard${isFav('d', s.id) ? ' faved' : ''}" data-id="${esc(s.id)}" style="--m:${MCOL[s.mode]}">${cardArt(s)}<span class="fav" role="button" data-fav="${esc(s.id)}" aria-label="${isFav('d', s.id) ? 'Remove from' : 'Add to'} favourites" aria-pressed="${isFav('d', s.id)}">${HEART}</span><span class="tx"><span class="tag">${CAT[s.mode]}</span><h3>${esc(s.name)}</h3><span class="kind">${MODES[s.mode]} · ${s.mode === 'steps' || s.mode === 'beep' ? s.pods + ' pods' : `${s.pods} pods · ${s.rounds} × ${s.work} s`}</span></span></button>`,
       )
       .join('') || '<p class="muted">No drills here yet.</p>';
+  watchCards($('d-grid'));
 }
 $('cats').onclick = (e) => {
   const b = e.target.closest('[data-cat]');

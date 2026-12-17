@@ -586,6 +586,7 @@ function renderTests() {
         return `<button class="tcard${isFav('t', t.id) ? ' faved' : ''}" data-t="${t.id}">${art(testDecor(t))}<span class="fav" role="button" data-fav="${t.id}" aria-label="${isFav('t', t.id) ? 'Remove from' : 'Add to'} favourites" aria-pressed="${isFav('t', t.id)}">${HEART}</span><span class="tx"><h3>${t.name}</h3><span class="kind">${clockIco}${KIND[t.kind]}${t.pair ? ' · 1–2 players' : ''}${b ? ` · <b class="best">Best ${esc(scoreText(b))}</b>` : ''}${t.pop ? '<span class="pop">POPULAR</span>' : ''}</span></span></button>`;
       })
       .join('') || '<p class="muted">No tests match.</p>';
+  watchCards($('t-grid'));
 }
 $('t-search').oninput = renderTests;
 $('t-grid').onclick = (e) => {
