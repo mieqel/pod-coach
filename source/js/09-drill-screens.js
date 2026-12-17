@@ -138,14 +138,14 @@ function renderDrill() {
   if (!s) return show('home');
   $('dr-hero').style.setProperty('--m', MCOL[s.mode]);
   $('dr-hero').innerHTML =
-    `<div class="dart">${filmFits(s) ? findFilm(s) : drillArt(s)}</div><div class="dtx"><span class="tag">${CAT[s.mode]} · ${MODES[s.mode]}</span><h2>${esc(s.name)}</h2><p>${HELP[s.mode]}</p><div class="sumrow">${sumChips(
+    `<div class="dart">${drillPicture(s)}</div><div class="dtx"><span class="tag">${CAT[s.mode]} · ${MODES[s.mode]}</span><h2>${esc(s.name)}</h2><p>${HELP[s.mode]}</p><div class="sumrow">${sumChips(
       s,
     )
       .map((x) => `<span>${x}</span>`)
       .join(
         '',
       )}</div>${S.podOrder.length ? '<p class="muted taphint">Tap a pod in the picture to light up that real pod.</p>' : ''}</div>`;
-  if (filmFits(s)) playFindFilm(s);
+  playFilm($('dr-hero'), filmPlan(s));
   $('dr-how').innerHTML = `<ol>${howTo(s)
     .map((x) => `<li>${esc(x)}</li>`)
     .join(
